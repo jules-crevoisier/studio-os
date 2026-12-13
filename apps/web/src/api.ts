@@ -203,6 +203,19 @@ export interface SubscriptionInput { name: string; amount: number; currency: str
 export interface Subscription extends SubscriptionInput { id: string; next_payment: string; monthly: number }
 export interface Subscriptions { subscriptions: Subscription[]; monthly_total: number; yearly_total: number; by_category: Record<string, number>; renewals: { id: string; date: string }[] }
 
+export interface LibFile {
+  id: string; client_id: string | null; folder_id: string | null; name: string; mime: string; size: number; shared: boolean
+  uploaded_by: 'studio' | 'client'; uploader_name: string; created_at: string; family: 'image' | 'video' | 'pdf' | 'font' | 'archive' | 'file'; url: string
+}
+export interface LibFolder { id: string; client_id: string | null; parent_id: string | null; name: string; created_at: string }
+export interface Library { folders: LibFolder[]; files: LibFile[] }
+export type DocKind = 'page' | 'link' | 'file'
+export interface DocSummary { id: string; client_id: string | null; project_id: string | null; title: string; kind: DocKind; updated_at: string; version: number | null; needs_review: boolean | null; decision: 'approved' | 'changes' | null; comments: number }
+export interface DocVersion { id: string; number: number; body: string; url: string | null; file_id: string | null; note: string; needs_review: boolean; decision: 'approved' | 'changes' | null; decided_at: string | null; decided_by: string | null; created_at: string; file: LibFile | null; figma: boolean }
+export interface DocComment { id: string; version: number | null; author_kind: 'studio' | 'client'; author_name: string; body: string; created_at: string }
+export interface Doc { id: string; client_id: string | null; project_id: string | null; title: string; kind: DocKind; draft_body: string; draft_url: string | null; draft_file: string | null; created_at: string; updated_at: string; draft_file_info: LibFile | null; versions: DocVersion[]; comments: DocComment[] }
+export interface DocDraft { title: string; draft_body: string; draft_url: string | null; draft_file: string | null }
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -210,6 +223,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? `Erreur ${res.status}`)
+  return body as T
+}
+
+export async function upload<T>(path: string, file: File): Promise<T> {
+  const res = await fetch(path, { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(body.error ?? (res.status === 413 ? 'Fichier trop lourd (50 Mo au plus)' : `Erreur ${res.status}`))
   return body as T
 }
 
@@ -261,6 +281,29 @@ export const api = {
   createSubscription: (s: string, v: SubscriptionInput) => post<Subscription>(`/api/studios/${s}/subscriptions`, v),
   updateSubscription: (s: string, id: string, v: SubscriptionInput) => call<Subscription>(`/api/studios/${s}/subscriptions/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
   deleteSubscription: (s: string, id: string) => call<{ ok: boolean }>(`/api/studios/${s}/subscriptions/${id}`, { method: 'DELETE' }),
+  library: (s: string, client?: string) => call<Library>(`/api/studios/${s}/library${client ? `?client=${client}` : ''}`),
+  createFolder: (s: string, v: { client_id?: string | null; parent_id?: string | null; name: string }) => post<LibFolder>(`/api/studios/${s}/library/folders`, v),
+  renameFolder: (s: string, id: string, name: string) => call<LibFolder>(`/api/studios/${s}/library/folders/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  deleteFolder: (s: string, id: string) => call(`/api/studios/${s}/library/folders/${id}`, { method: 'DELETE' }),
+  uploadFile: (s: string, file: File, o: { client?: string; folder?: string | null; shared?: boolean }) =>
+    upload<LibFile>(`/api/studios/${s}/library/files?${new URLSearchParams(Object.entries({ name: file.name, client: o.client, folder: o.folder, shared: o.shared ? 'true' : undefined }).filter(([, v]) => v != null && v !== '') as [string, string][]).toString()}`, file),
+  updateFile: (s: string, id: string, v: { name: string; folder_id: string | null; client_id: string | null; shared: boolean }) => call<LibFile>(`/api/studios/${s}/library/files/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  duplicateFile: (s: string, id: string, client_id: string | null) => post<LibFile>(`/api/studios/${s}/library/files/${id}/duplicate`, { client_id }),
+  deleteFile: (s: string, id: string) => call(`/api/studios/${s}/library/files/${id}`, { method: 'DELETE' }),
+  roomLibrary: () => call<Library>('/api/room/library'),
+  roomUpload: (file: File) => upload<LibFile>(`/api/room/library/files?name=${encodeURIComponent(file.name)}`, file),
+  documents: (s: string, client?: string) => call<DocSummary[]>(`/api/studios/${s}/documents${client ? `?client=${client}` : ''}`),
+  createDocument: (s: string, v: { client_id?: string | null; project_id?: string | null; title: string; kind: DocKind }) => post<Doc>(`/api/studios/${s}/documents`, v),
+  document: (s: string, id: string) => call<Doc>(`/api/studios/${s}/documents/${id}`),
+  saveDocument: (s: string, id: string, v: DocDraft) => call<Doc>(`/api/studios/${s}/documents/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  publishDocument: (s: string, id: string, v: { note: string; needs_review: boolean }) => post<Doc>(`/api/studios/${s}/documents/${id}/publish`, v),
+  moveDocument: (s: string, id: string, client_id: string | null) => post<Doc>(`/api/studios/${s}/documents/${id}/move`, { client_id }),
+  deleteDocument: (s: string, id: string) => call(`/api/studios/${s}/documents/${id}`, { method: 'DELETE' }),
+  commentDocument: (s: string, id: string, body: string) => post<Doc>(`/api/studios/${s}/documents/${id}/comments`, { body }),
+  roomDocuments: () => call<DocSummary[]>('/api/room/documents'),
+  roomDocument: (id: string) => call<Doc>(`/api/room/documents/${id}`),
+  roomReviewDocument: (id: string, decision: 'approved' | 'changes', comment: string) => post<Doc>(`/api/room/documents/${id}/review`, { decision, comment }),
+  roomCommentDocument: (id: string, body: string) => post<Doc>(`/api/room/documents/${id}/comments`, { body }),
   markPaid: (s: string, id: string) => post<Invoice>(`/api/studios/${s}/invoices/${id}/paid`, {}),
   // Espace client
   publicStudio: (slug: string) => call<{ name: string; slug: string }>(`/api/public/studios/${slug}`),

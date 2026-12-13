@@ -6,10 +6,12 @@ use tracing_subscriber::EnvFilter;
 mod auth;
 mod boards;
 mod brandhub;
+mod documents;
 mod error;
 mod finance;
 mod forms;
 mod images;
+mod library;
 mod mail;
 mod paperwork;
 mod room;
@@ -25,6 +27,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// Adresse publique de l'app web, pour les liens des e-mails.
     pub public_url: String,
+    /// Dossier des fichiers de la bibliothèque.
+    pub files_dir: std::path::PathBuf,
     /// Cookies `Secure` (désactivé seulement en dev HTTP local).
     pub secure_cookies: bool,
 }
@@ -52,6 +56,7 @@ async fn main() -> anyhow::Result<()> {
             .unwrap_or_else(|_| "http://localhost:5173".into())
             .trim_end_matches('/')
             .to_string(),
+        files_dir: std::env::var("FILES_DIR").unwrap_or_else(|_| "./data/files".into()).into(),
         secure_cookies,
     };
     tokio::spawn(steps::delay_ticker(state.clone()));

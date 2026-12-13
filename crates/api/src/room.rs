@@ -529,7 +529,7 @@ struct NewMessage {
     body: String,
 }
 
-async fn insert_message(
+pub(crate) async fn insert_message(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     studio: Uuid,
     client: Uuid,

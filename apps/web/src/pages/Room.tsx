@@ -8,8 +8,10 @@ import { BoardView } from '../components/BoardView'
 import { BrandHubView } from '../components/BrandHubView'
 import { euros } from '../components/Docs'
 import { Pastille } from '../components/PhaseBar'
+import { RoomDocuments } from './Documents'
+import { LibraryView } from './Library'
 
-type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'boards' | 'brand-hub'
+type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'documents' | 'bibliotheque' | 'boards' | 'brand-hub'
 const I = 16
 
 const KIND: Record<string, string> = {
@@ -167,12 +169,12 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
     { id: 'contrats', label: 'Contrats', icon: <FileSignature size={I} />, count: room.contracts.filter((c) => c.status === 'sent').length },
     { id: 'factures', label: 'Factures', icon: <Receipt size={I} />, count: room.invoices.filter((i) => i.status === 'sent').length },
     { id: 'formulaires', label: 'Formulaires', icon: <NotebookPen size={I} />, count: forms.filter((f) => f.status !== 'done').length },
+    { id: 'documents', label: 'Documents', icon: <FileText size={I} /> },
+    { id: 'bibliotheque', label: 'Bibliothèque', icon: <FolderOpen size={I} /> },
     ...(room.brand_hub ? [{ id: 'brand-hub' as Tab, label: 'Brand Hub', icon: <Sparkles size={I} />, count: 0 }] : []),
     ...(room.boards.length ? [{ id: 'boards' as Tab, label: 'Boards', icon: <LayoutGrid size={I} />, count: room.boards.filter((b) => !b.chosen_direction).length }] : []),
   ]
   const later = [
-    { label: 'Documents', icon: <FileText size={I} /> },
-    { label: 'Bibliothèque', icon: <FolderOpen size={I} /> },
     { label: 'Artefacts', icon: <Box size={I} /> },
     ...(room.boards.length ? [] : [{ label: 'Boards', icon: <LayoutGrid size={I} /> }]),
     { label: 'Canvas', icon: <SquareDashed size={I} /> },
@@ -220,6 +222,8 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
             {tab === 'apercu' && (project
               ? <RoomOverview key={project.id} events={room.events} project={project} preview={preview} onReview={onReview} onOpenBoard={openBoard} />
               : <p className="muted">Aucun projet pour le moment.</p>)}
+            {tab === 'documents' && (preview ? <p className="muted small">En vue client, les documents s’affichent dans l’onglet Documents de la fiche client.</p> : <RoomDocuments />)}
+            {tab === 'bibliotheque' && (preview ? <p className="muted small">En vue client, les fichiers partagés s’affichent dans l’onglet Bibliothèque de la fiche client.</p> : <LibraryView mode="room" />)}
             {tab === 'boards' && (boardId
               ? <RoomBoard key={boardId} id={boardId} load={loadBoard} preview={preview} onBack={() => setBoardId(null)} onChanged={onBoardChanged} />
               : <div className="board-grid">

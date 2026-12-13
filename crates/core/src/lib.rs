@@ -11,3 +11,4 @@ pub mod moodboard;
 pub mod brandhub;
 pub mod calendar;
 pub mod finance;
+pub mod library;
