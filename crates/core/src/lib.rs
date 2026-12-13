@@ -3,5 +3,6 @@
 //! Rien ici ne dépend du réseau ni de la base : le même code tourne côté
 //! serveur et, plus tard, dans le cache hors ligne de l'app Tauri.
 
+pub mod forms;
 pub mod process;
 pub mod templates;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Client, type Me, type ProjectDetail, type ProjectSummary, type Step, type StepStatus, type Studio } from './api'
+import { api, type Client, type Me, type ProjectForm, type ProjectDetail, type ProjectSummary, type Step, type StepStatus, type Studio } from './api'
 
 type View = { name: 'projects' } | { name: 'clients' } | { name: 'project'; id: string }
 
@@ -219,8 +219,12 @@ function Clients({ studio }: { studio: Studio }) {
 
 function Project({ studio, id, back }: { studio: Studio; id: string; back: () => void }) {
   const [p, setP] = useState<ProjectDetail | null>(null)
+  const [forms, setForms] = useState<ProjectForm[]>([])
   const [err, setErr] = useState<string | null>(null)
-  useEffect(() => { api.project(studio.id, id).then(setP, (e) => setErr(e.message)) }, [studio.id, id])
+  useEffect(() => {
+    api.project(studio.id, id).then(setP, (e) => setErr(e.message))
+    api.forms(studio.id, id).then(setForms)
+  }, [studio.id, id])
 
   const change = (step: Step, status: StepStatus) => {
     setErr(null)
@@ -248,6 +252,18 @@ function Project({ studio, id, back }: { studio: Studio; id: string; back: () =>
                 </div>
                 <strong>{s.title}</strong>
                 <span className={`status ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+                {(() => {
+                  const f = forms.find((f) => f.step_key === s.key)
+                  if (!f) return null
+                  const url = `${location.origin}/f/${f.token}`
+                  if (f.profile)
+                    return (
+                      <div className="mini-profile">
+                        {f.profile.keywords.slice(0, 6).map((k) => <span key={k} className="tag">{k}</span>)}
+                      </div>
+                    )
+                  return <button className="ghost copy" onClick={() => navigator.clipboard.writeText(url)}>Copier le lien client</button>
+                })()}
                 <div className="actions">
                   {s.status === 'ready' && <button onClick={() => change(s, 'in_progress')}>Démarrer</button>}
                   {(s.status === 'ready' || s.status === 'in_progress') && <button className="primary" onClick={() => change(s, 'done')}>Terminer</button>}
