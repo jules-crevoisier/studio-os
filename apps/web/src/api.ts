@@ -14,15 +14,19 @@ export interface Client {
   company: string | null
   email: string
   locale: string
+  color: string
 }
+export interface Phase { name: string; total: number; done: number }
 export interface ProjectSummary {
   id: string
   client_id: string
   client_name: string
+  client_color: string
   name: string
-  steps_total: number
-  steps_done: number
-  current_stage: string | null
+  phases: Phase[]
+  current_phase: string | null
+  start_date: string | null
+  end_date: string | null
 }
 export interface Step {
   key: string
@@ -40,7 +44,16 @@ export interface ProjectDetail {
   stages: string[]
   steps: Step[]
 }
-
+export interface TemplateStep {
+  key: string
+  title: string
+  stage: string
+  kind: string
+  audience: 'client' | 'studio'
+  form?: string
+}
+export interface ProcessTemplate { id: string; name: string; stages: string[]; steps: TemplateStep[] }
+export interface FormTemplate { id: string; title: string; intro: string; sections: { title: string; questions: unknown[] }[] }
 export interface ProjectForm {
   step_key: string
   form_id: string
@@ -68,12 +81,16 @@ export const api = {
   requestCode: (email: string) => post('/api/auth/request-code', { email, kind: 'member' }),
   verify: (email: string, code: string) => post<Me>('/api/auth/verify', { email, code, kind: 'member' }),
   logout: () => post('/api/auth/logout', {}),
+  templates: () => call<ProcessTemplate[]>('/api/templates'),
+  formTemplates: () => call<FormTemplate[]>('/api/form-templates'),
   clients: (s: string) => call<Client[]>(`/api/studios/${s}/clients`),
-  createClient: (s: string, c: { name: string; company?: string; email: string }) =>
+  createClient: (s: string, c: { name: string; company?: string; email: string; color: string }) =>
     post<Client>(`/api/studios/${s}/clients`, c),
   projects: (s: string) => call<ProjectSummary[]>(`/api/studios/${s}/projects`),
-  createProject: (s: string, p: { client_id: string; name: string; template: string }) =>
-    post<ProjectDetail>(`/api/studios/${s}/projects`, p),
+  createProject: (
+    s: string,
+    p: { client_id: string; name: string; template: string; start_date?: string; end_date?: string },
+  ) => post<ProjectDetail>(`/api/studios/${s}/projects`, p),
   project: (s: string, p: string) => call<ProjectDetail>(`/api/studios/${s}/projects/${p}`),
   forms: (s: string, p: string) => call<ProjectForm[]>(`/api/studios/${s}/projects/${p}/forms`),
   setStep: (s: string, p: string, key: string, status: StepStatus) =>

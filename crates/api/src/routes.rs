@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, State},
     routing::{get, post},
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use studio_core::{
     process::{ProcessTemplate, StepKind, StepStatus, Audience},
@@ -68,6 +68,7 @@ struct Client {
     company: Option<String>,
     email: String,
     locale: String,
+    color: String,
     created_at: DateTime<Utc>,
 }
 
@@ -78,6 +79,12 @@ struct NewClient {
     email: String,
     #[serde(default = "default_locale")]
     locale: String,
+    #[serde(default)]
+    color: Option<String>,
+}
+
+fn valid_color(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
 }
 
 fn default_locale() -> String {
@@ -108,8 +115,8 @@ async fn create_client(
         return Err(ApiError::BadRequest("nom et e-mail valides obligatoires".into()));
     }
     let row = sqlx::query_as(
-        "INSERT INTO clients (id, studio_id, name, company, email, locale)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+        "INSERT INTO clients (id, studio_id, name, company, email, locale, color)
+         VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, '#6366f1')) RETURNING *",
     )
     .bind(Uuid::new_v4())
     .bind(studio)
@@ -117,6 +124,7 @@ async fn create_client(
     .bind(input.company.as_deref().map(str::trim).filter(|c| !c.is_empty()))
     .bind(input.email.trim())
     .bind(&input.locale)
+    .bind(input.color.as_deref().filter(|c| valid_color(c)))
     .fetch_one(&s.db)
     .await?;
     Ok(Json(row))
@@ -124,17 +132,29 @@ async fn create_client(
 
 // ---------- Projets ----------
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
+struct PhaseProgress {
+    name: String,
+    total: usize,
+    done: usize,
+}
+
+#[derive(Serialize)]
 struct ProjectSummary {
     id: Uuid,
     client_id: Uuid,
     client_name: String,
+    client_color: String,
     name: String,
-    steps_total: i64,
-    steps_done: i64,
-    current_stage: Option<String>,
+    phases: Vec<PhaseProgress>,
+    /// Première phase non terminée (`None` si tout est fait).
+    current_phase: Option<String>,
+    start_date: Option<NaiveDate>,
+    end_date: Option<NaiveDate>,
     created_at: DateTime<Utc>,
 }
+
+type ProjectRow = (Uuid, Uuid, String, String, String, serde_json::Value, Option<NaiveDate>, Option<NaiveDate>, DateTime<Utc>);
 
 async fn list_projects(
     State(s): State<AppState>,
@@ -142,24 +162,61 @@ async fn list_projects(
     Path(studio): Path<Uuid>,
 ) -> ApiResult<Json<Vec<ProjectSummary>>> {
     auth.check_studio(studio)?;
-    let rows = sqlx::query_as(
-        "SELECT p.id, p.client_id, c.name AS client_name, p.name, p.created_at,
-                COUNT(st.key) AS steps_total,
-                COUNT(st.key) FILTER (WHERE st.status IN ('done', 'skipped')) AS steps_done,
-                (SELECT step->>'stage' FROM jsonb_array_elements(p.process->'steps') WITH ORDINALITY AS t(step, i)
-                  JOIN project_steps s2 ON s2.project_id = p.id AND s2.key = step->>'key'
-                  WHERE s2.status NOT IN ('done', 'skipped') ORDER BY i LIMIT 1) AS current_stage
-         FROM projects p
-         JOIN clients c ON c.id = p.client_id
-         LEFT JOIN project_steps st ON st.project_id = p.id
-         WHERE p.studio_id = $1
-         GROUP BY p.id, c.name
-         ORDER BY p.created_at DESC",
+    let projects: Vec<ProjectRow> = sqlx::query_as(
+        "SELECT p.id, p.client_id, c.name, c.color, p.name, p.process, p.start_date, p.end_date, p.created_at
+         FROM projects p JOIN clients c ON c.id = p.client_id
+         WHERE p.studio_id = $1 ORDER BY p.created_at DESC",
     )
     .bind(studio)
     .fetch_all(&s.db)
     .await?;
-    Ok(Json(rows))
+    let steps: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT s.project_id, s.key, s.status FROM project_steps s
+         JOIN projects p ON p.id = s.project_id WHERE p.studio_id = $1",
+    )
+    .bind(studio)
+    .fetch_all(&s.db)
+    .await?;
+
+    let mut out = Vec::with_capacity(projects.len());
+    for (id, client_id, client_name, client_color, name, process, start_date, end_date, created_at) in projects {
+        let template: ProcessTemplate = serde_json::from_value(process)?;
+        let status_of = |key: &str| {
+            steps
+                .iter()
+                .find(|(p, k, _)| *p == id && k == key)
+                .and_then(|(_, _, st)| StepStatus::parse(st))
+        };
+        let phases: Vec<PhaseProgress> = template
+            .stages
+            .iter()
+            .map(|stage| {
+                let in_stage: Vec<_> = template.steps.iter().filter(|t| &t.stage == stage).collect();
+                PhaseProgress {
+                    name: stage.clone(),
+                    total: in_stage.len(),
+                    done: in_stage
+                        .iter()
+                        .filter(|t| status_of(&t.key).is_some_and(StepStatus::is_finished))
+                        .count(),
+                }
+            })
+            .collect();
+        let current_phase = phases.iter().find(|p| p.done < p.total).map(|p| p.name.clone());
+        out.push(ProjectSummary {
+            id,
+            client_id,
+            client_name,
+            client_color,
+            name,
+            phases,
+            current_phase,
+            start_date,
+            end_date,
+            created_at,
+        });
+    }
+    Ok(Json(out))
 }
 
 #[derive(Deserialize)]
@@ -168,6 +225,10 @@ struct NewProject {
     name: String,
     /// Identifiant d'un template intégré (ex. `identite-de-marque`).
     template: String,
+    #[serde(default)]
+    start_date: Option<NaiveDate>,
+    #[serde(default)]
+    end_date: Option<NaiveDate>,
 }
 
 async fn create_project(
@@ -185,6 +246,14 @@ async fn create_project(
     template
         .validate()
         .map_err(|e| ApiError::BadRequest(e.to_string()))?;
+    if let (Some(a), Some(b)) = (input.start_date, input.end_date) {
+        if b < a {
+            return Err(ApiError::BadRequest("la date de fin précède la date de début".into()));
+        }
+    }
+    if input.name.trim().is_empty() {
+        return Err(ApiError::BadRequest("nom du projet obligatoire".into()));
+    }
 
     let mut tx = s.db.begin().await?;
     let client: Option<(Uuid,)> =
@@ -199,13 +268,16 @@ async fn create_project(
 
     let id = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO projects (id, studio_id, client_id, name, process) VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO projects (id, studio_id, client_id, name, process, start_date, end_date)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(id)
     .bind(studio)
     .bind(input.client_id)
     .bind(input.name.trim())
     .bind(serde_json::to_value(&template)?)
+    .bind(input.start_date)
+    .bind(input.end_date)
     .execute(&mut *tx)
     .await?;
 

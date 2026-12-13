@@ -89,16 +89,16 @@ export default function Quiz({ token }: { token: string }) {
   if (fatal) return <div className="center"><p className="error">{fatal}</p></div>
   if (!data) return <div className="center muted">Chargement…</div>
   if (!data.open)
-    return <div className="center"><div className="card onboarding"><h1>Bientôt disponible</h1><p className="muted">Ce questionnaire s'ouvrira à la prochaine étape de votre projet avec {data.studio_name}.</p></div></div>
+    return <div className="center"><div className="auth"><h1>Bientôt disponible</h1><p className="muted">Ce questionnaire s'ouvrira à la prochaine étape de votre projet avec {data.studio_name}.</p></div></div>
   if (status === 'done')
     return (
       <div className="center">
-        <div className="card onboarding">
-          <span className="brand-mark big" />
+        <div className="auth">
+          
           <h1>Merci {data.client_name.split(' ')[0]} !</h1>
           <p className="muted">Vos réponses ont bien été envoyées à {data.studio_name}.</p>
           {scores && (
-            <div className="profile">
+            <div className="dims">
               {scores.map((s) => (
                 <div key={s.key} className="dim">
                   <span>{s.low}</span>
@@ -114,14 +114,14 @@ export default function Quiz({ token }: { token: string }) {
 
   const last = section === sections.length - 1
   return (
-    <div className="quiz">
+    <div className="quiz-page"><div className="quiz">
       <header className="quiz-head">
         <span className="eyebrow">{data.studio_name}</span>
         <h1>{data.form.title}</h1>
         {section === 0 && <p className="muted">{data.form.intro}</p>}
-        <div className="quiz-steps">
+        <div className="segmented" style={{ alignSelf: 'flex-start', marginTop: 8 }}>
           {sections.map((s, i) => (
-            <button key={s.title} className={i === section ? 'active' : i < section ? 'past' : ''} onClick={() => setSection(i)}>
+            <button key={s.title} className={i === section ? 'on' : ''} onClick={() => setSection(i)}>
               {s.title}
             </button>
           ))}
@@ -138,19 +138,19 @@ export default function Quiz({ token }: { token: string }) {
       ))}
 
       <footer className="quiz-foot">
-        <button className="ghost" onClick={() => save(false)} disabled={status === 'saving'}>
+        <button className="btn ghost" onClick={() => save(false)} disabled={status === 'saving'}>
           {status === 'saved' ? 'Brouillon enregistré' : 'Enregistrer et finir plus tard'}
         </button>
         <div>
-          {section > 0 && <button onClick={() => setSection(section - 1)}>Précédent</button>}{' '}
+          {section > 0 && <button className="btn" onClick={() => setSection(section - 1)}>Précédent</button>}{' '}
           {last ? (
-            <button className="primary" onClick={() => save(true)} disabled={status === 'saving'}>Envoyer mes réponses</button>
+            <button className="btn primary" onClick={() => save(true)} disabled={status === 'saving'}>Envoyer mes réponses</button>
           ) : (
-            <button className="primary" onClick={() => { save(false); setSection(section + 1); window.scrollTo(0, 0) }}>Suivant</button>
+            <button className="btn primary" onClick={() => { save(false); setSection(section + 1); window.scrollTo(0, 0) }}>Suivant</button>
           )}
         </div>
       </footer>
-    </div>
+    </div></div>
   )
 }
 
@@ -159,9 +159,9 @@ function Field({ q, value, onChange }: { q: Question; value: Answer | undefined;
     case 'short_text':
     case 'email':
     case 'url':
-      return <input type={q.type === 'short_text' ? 'text' : q.type} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
+      return <input className="input" type={q.type === 'short_text' ? 'text' : q.type} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
     case 'long_text':
-      return <textarea rows={4} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
+      return <textarea className="textarea" rows={4} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
     case 'scale': {
       const v = typeof value === 'number' ? value : null
       return (
