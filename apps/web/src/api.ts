@@ -201,6 +201,10 @@ export interface FinanceOverview {
 export interface Payment { id: string; amount: number; paid_on: string; note: string }
 export interface Payments { total: number; paid: number; status: Invoice['status']; payments: Payment[] }
 export interface StripeConfig { enabled: boolean; key_hint: string | null; test_mode: boolean; webhook_configured: boolean; webhook_url: string }
+export interface Artifact {
+  id: string; client_id: string | null; title: string; kind: 'html' | 'bundle' | 'link'; url: string | null; entry: string | null
+  files: number; size: number; shared: boolean; created_at: string; updated_at: string; view_url: string; figma: boolean
+}
 export interface ReminderSettings { enabled: boolean; texts: { before: string; due: string; after: string } }
 export type Cycle = 'monthly' | 'quarterly' | 'yearly'
 export interface SubscriptionInput { name: string; amount: number; currency: string; cycle: Cycle; anchor_date: string; category: string; url: string | null; active: boolean }
@@ -302,6 +306,14 @@ export const api = {
   duplicateFile: (s: string, id: string, client_id: string | null) => post<LibFile>(`/api/studios/${s}/library/files/${id}/duplicate`, { client_id }),
   deleteFile: (s: string, id: string) => call(`/api/studios/${s}/library/files/${id}`, { method: 'DELETE' }),
   roomLibrary: () => call<Library>('/api/room/library'),
+  artifacts: (s: string, client?: string, all?: boolean) => call<Artifact[]>(`/api/studios/${s}/artifacts?${new URLSearchParams(Object.entries({ client, all: all ? 'true' : undefined }).filter(([, v]) => v) as [string, string][])}`),
+  artifact: (s: string, id: string) => call<Artifact>(`/api/studios/${s}/artifacts/${id}`),
+  uploadArtifact: (s: string, file: File, client?: string) => upload<Artifact>(`/api/studios/${s}/artifacts?${new URLSearchParams(Object.entries({ name: file.name, client }).filter(([, v]) => v) as [string, string][])}`, file),
+  replaceArtifact: (s: string, id: string, file: File) => upload<Artifact>(`/api/studios/${s}/artifacts/${id}/content?name=${encodeURIComponent(file.name)}`, file),
+  createArtifactLink: (s: string, v: { title: string; url: string; client_id?: string }) => post<Artifact>(`/api/studios/${s}/artifacts/link`, v),
+  updateArtifact: (s: string, id: string, v: { title?: string; shared?: boolean; client_id?: string | null; url?: string; new_link?: boolean }) => call<Artifact>(`/api/studios/${s}/artifacts/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteArtifact: (s: string, id: string) => call<void>(`/api/studios/${s}/artifacts/${id}`, { method: 'DELETE' }),
+  roomArtifacts: () => call<Artifact[]>('/api/room/artifacts'),
   roomUpload: (file: File) => upload<LibFile>(`/api/room/library/files?name=${encodeURIComponent(file.name)}`, file),
   documents: (s: string, client?: string) => call<DocSummary[]>(`/api/studios/${s}/documents${client ? `?client=${client}` : ''}`),
   createDocument: (s: string, v: { client_id?: string | null; project_id?: string | null; title: string; kind: DocKind }) => post<Doc>(`/api/studios/${s}/documents`, v),

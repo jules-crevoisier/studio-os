@@ -20,6 +20,7 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 sha2 = "0.11.3"
 hex = "0.4.3"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 rand = "0.10.5"
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 time = "0.3.55"

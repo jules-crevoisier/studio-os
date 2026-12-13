@@ -9,9 +9,10 @@ import { BrandHubPage } from './BrandHubEditor'
 import { TasksPage } from './Tasks'
 import { ContractEditor, Contracts, InvoiceEditor, Invoices } from './Paperwork'
 import { LibraryView } from './Library'
+import { ArtifactsView } from './Artifacts'
 import { DocumentEditor, DocumentsList } from './Documents'
 
-export type ClientTab = 'apercu' | 'taches' | 'contrats' | 'factures' | 'documents' | 'bibliotheque' | 'boards' | 'brand-hub'
+export type ClientTab = 'apercu' | 'taches' | 'contrats' | 'factures' | 'documents' | 'bibliotheque' | 'artefacts' | 'boards' | 'brand-hub'
 
 const KIND: Record<string, string> = {
   form: 'Questionnaire', call: 'Appel', proposal: 'Proposition', contract: 'Contrat', invoice: 'Facture',
@@ -39,7 +40,7 @@ export function ClientPage({ me, studio, client, clients, projects, tab, docId }
         </div>
       </div>
       <div className="client-tabs no-print">
-        {([['apercu', "Vue d'ensemble"], ['taches', 'Tâches'], ['contrats', 'Contrats'], ['factures', 'Factures'], ['documents', 'Documents'], ['bibliotheque', 'Bibliothèque'], ['boards', 'Boards'], ['brand-hub', 'Brand Hub']] as const).map(([k, l]) => (
+        {([['apercu', "Vue d'ensemble"], ['taches', 'Tâches'], ['contrats', 'Contrats'], ['factures', 'Factures'], ['documents', 'Documents'], ['bibliotheque', 'Bibliothèque'], ['artefacts', 'Artefacts'], ['boards', 'Boards'], ['brand-hub', 'Brand Hub']] as const).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => navigate(`/clients/${client.id}${k === 'apercu' ? '' : '/' + k}`)}>{l}</button>
         ))}
       </div>
@@ -57,6 +58,7 @@ export function ClientPage({ me, studio, client, clients, projects, tab, docId }
           {tab === 'boards' && (docId ? <BoardEditor studio={studio} id={docId} clients={clients} clientId={client.id} /> : <BoardsList studio={studio} clients={clients} clientId={client.id} />)}
           {tab === 'documents' && (docId ? <DocumentEditor studioId={studio.id} id={docId} clients={clients} /> : <DocumentsList studioId={studio.id} clientId={client.id} projectId={summary?.id} />)}
           {tab === 'bibliotheque' && <LibraryView mode="studio" studioId={studio.id} clientId={client.id} clients={clients} />}
+          {tab === 'artefacts' && <ArtifactsView mode="studio" studioId={studio.id} clientId={client.id} clients={clients} base={`/clients/${client.id}/artefacts`} />}
           {tab === 'factures' && (docId ? <InvoiceEditor studio={studio} client={client} id={docId} /> : <Invoices studio={studio} client={client} project={summary} />)}
         </div>
       </div>
