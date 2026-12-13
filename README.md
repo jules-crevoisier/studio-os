@@ -35,6 +35,8 @@ Finance : `/finance` montre l'encaissé de l'année comparé à l'an dernier, l'
 
 Documents et bibliothèque : `/documents` et l'onglet Documents d'un client gèrent des pages rédigées (Markdown), des liens (Figma intégré) ou des fichiers (PDF affiché). Chaque publication crée une version (V1, V2…) que le client valide ou commente depuis son espace. `/bibliotheque` et l'onglet Bibliothèque rangent les fichiers en dossiers ; un fichier client n'est visible dans son espace qu'une fois partagé, et le client peut déposer ses propres fichiers. Les fichiers sont stockés dans `FILES_DIR` (défaut `./data/files`), 50 Mo au plus.
 
+PDF : contrats et factures sont générés par le serveur (Rust, sans dépendance externe, polices standard Helvetica) : `GET /api/studios/{s}/invoices/{id}/pdf`, `GET /api/studios/{s}/contracts/{id}/pdf`, et côté client `GET /api/public/invoices/{token}/pdf`, `GET /api/public/contracts/{token}/pdf`. La facture reprend les mentions légales (TVA non applicable art. 293 B si TVA à 0, pénalités de retard, indemnité de 40 €), les acomptes déjà réglés et le reste à payer ; le contrat signé porte les noms, dates et heures (heure de Paris) des deux signatures.
+
 Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`), `FILES_DIR` (défaut `./data/files`).
 
 ## Tests

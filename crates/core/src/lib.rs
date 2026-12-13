@@ -12,3 +12,6 @@ pub mod brandhub;
 pub mod calendar;
 pub mod finance;
 pub mod library;
+pub mod pdf_metrics;
+pub mod pdf;
+pub mod docs_pdf;

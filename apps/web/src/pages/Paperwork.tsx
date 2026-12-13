@@ -1,4 +1,4 @@
-import { ArrowLeft, FileSignature, Plus, Printer, Receipt, Trash2 } from 'lucide-react'
+import { ArrowLeft, Download, FileSignature, Plus, Receipt, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type Client, type Contract, type Invoice, type ProjectSummary, type StudioSettings, type Studio } from '../api'
 import { ContractPage, InvoicePage, euros, frDate } from '../components/Docs'
@@ -120,7 +120,7 @@ export function ContractEditor({ studio, client, id }: { studio: Studio; client:
               <p className="muted small">
                 {c.status === 'signed' ? `Signé par ${c.client_signer} le ${new Date(c.client_signed_at!).toLocaleString('fr-FR')}.` : c.status === 'sent' ? 'Envoyé : le client peut le lire et le signer depuis son lien.' : 'Ce contrat a été annulé et remplacé.'}
               </p>
-              <button className="btn" onClick={() => window.print()}><Printer size={13} />Imprimer ou PDF</button>
+              <a className="btn" style={{ textDecoration: 'none' }} href={`/api/studios/${studio.id}/contracts/${c.id}/pdf`} download><Download size={13} />Télécharger le PDF</a>
             </div>
           )}
         </div>
@@ -198,7 +198,7 @@ export function InvoiceEditor({ studio, client, id }: { studio: Studio; client: 
         <div style={{ flex: 1 }} />
         {inv.status !== 'draft' && <button className="btn sm" style={{ flex: 'none' }} onClick={() => copyLink(`/i/${inv.token}`)}>Copier le lien client</button>}
         {inv.status === 'sent' && <button className="btn sm" style={{ flex: 'none' }} onClick={() => act(api.markPaid(studio.id, inv.id))}>Marquer payée</button>}
-        {inv.status !== 'draft' && <button className="btn sm" style={{ flex: 'none' }} onClick={() => window.print()}><Printer size={13} />PDF</button>}
+        <a className="btn sm" style={{ flex: 'none', textDecoration: 'none' }} href={`/api/studios/${studio.id}/invoices/${inv.id}/pdf`} download><Download size={13} />{inv.status === 'draft' ? 'Aperçu PDF' : 'PDF'}</a>
       </div>
       {(err || save.error) && <p className="error" style={{ marginBottom: 12 }}>{err ?? save.error}</p>}
       <div className="editor">

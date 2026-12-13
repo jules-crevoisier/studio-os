@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, Box, Check, Eye, FileSignature, FileText, FolderOpen, LayoutGrid, Lock, LogOut, MessageSquare,
+  ArrowUpRight, Box, Check, Download, Eye, FileSignature, FileText, FolderOpen, LayoutGrid, Lock, LogOut, MessageSquare,
   NotebookPen, Receipt, Send, Sparkles, SquareDashed, SquareKanban, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -238,7 +238,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
             {tab === 'contrats' && <Docs
               empty="Aucun contrat partagé pour le moment."
               rows={room.contracts.map((c) => ({
-                key: c.id, href: `/c/${c.token}`, title: `${c.title}${c.version > 1 ? ` · v${c.version}` : ''}`,
+                key: c.id, href: `/c/${c.token}`, pdf: c.status !== 'void' ? `/api/public/contracts/${c.token}/pdf` : undefined, title: `${c.title}${c.version > 1 ? ` · v${c.version}` : ''}`,
                 sub: c.client_signed_at ? `Signé le ${new Date(c.client_signed_at).toLocaleDateString('fr-FR')}` : '',
                 badge: c.status === 'sent' ? ['À signer', 'blue'] : c.status === 'signed' ? ['Signé', 'green'] : ['Remplacé', ''],
               }))}
@@ -248,7 +248,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
               rows={room.invoices.map((i) => {
                 const late = i.status === 'sent' && new Date(i.due_date) < new Date(new Date().toDateString())
                 return {
-                  key: i.id, href: `/i/${i.token}`, title: `Facture ${i.number ?? ''}`,
+                  key: i.id, href: `/i/${i.token}`, pdf: `/api/public/invoices/${i.token}/pdf`, title: `Facture ${i.number ?? ''}`,
                   sub: `${euros(i.total)}${i.status === 'sent' && i.paid > 0 ? ` · reste ${euros(i.total - i.paid)}` : ''} · échéance le ${new Date(i.due_date).toLocaleDateString('fr-FR')}`,
                   badge: i.status === 'paid' ? ['Payée', 'green'] : late ? ['En retard', 'red'] : i.status === 'sent' && i.paid > 0 ? ['Partiellement payée', 'amber'] : i.status === 'sent' ? ['À régler', 'blue'] : ['Annulée', ''],
                 }
@@ -314,7 +314,7 @@ function RoomBoard({ id, load, preview, onBack, onChanged }: { id: string; load:
   )
 }
 
-function Docs({ rows, empty }: { rows: { key: string; href?: string; title: string; sub: string; badge: string[] }[]; empty: string }) {
+function Docs({ rows, empty }: { rows: { key: string; href?: string; pdf?: string; title: string; sub: string; badge: string[] }[]; empty: string }) {
   if (!rows.length) return <div className="empty"><h2>Rien de partagé pour l'instant</h2><p>{empty}</p></div>
   return (
     <div className="card list-rows">
@@ -322,6 +322,11 @@ function Docs({ rows, empty }: { rows: { key: string; href?: string; title: stri
         <a key={r.key} className="list-row" href={r.href} target="_blank" rel="noreferrer">
           <span style={{ flex: 1 }}>{r.title}{r.sub && <small className="faint" style={{ marginLeft: 8 }}>{r.sub}</small>}</span>
           <span className={`badge ${r.badge[1]}`}>{r.badge[0]}</span>
+          {r.pdf && (
+            <span role="link" tabIndex={0} title="Télécharger le PDF" className="icon-btn" onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.location.href = r.pdf! }}>
+              <Download size={14} />
+            </span>
+          )}
           {r.href && <ArrowUpRight size={14} className="faint" />}
         </a>
       ))}
