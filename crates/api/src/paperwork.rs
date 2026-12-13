@@ -35,6 +35,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/studios/{studio}/invoices/{id}/publish", post(publish_invoice))
         .route("/api/studios/{studio}/invoices/{id}/paid", post(mark_paid))
         .route("/api/public/invoices/{token}", get(public_invoice))
+        .route("/api/public/invoices/{token}/pdf", get(public_invoice_pdf))
+        .route("/api/studios/{studio}/invoices/{id}/pdf", get(invoice_pdf))
+        .route("/api/studios/{studio}/contracts/{id}/pdf", get(contract_pdf))
+        .route("/api/public/contracts/{token}/pdf", get(public_contract_pdf))
 }
 
 fn token() -> String {
@@ -657,4 +661,159 @@ async fn public_invoice(State(s): State<AppState>, Path(token): Path<String>) ->
     let settings: Settings = sqlx::query_as(SETTINGS_SQL).bind(studio).fetch_one(&s.db).await?;
     let (client_name, client_address) = client_in_studio(&s, studio, client).await?;
     Ok(Json(PublicInvoice { invoice: row.into(), studio: settings, client_name, client_address }))
+}
+
+// ---------- PDF générés côté serveur ----------
+
+fn issuer(st: Settings) -> studio_core::docs_pdf::Issuer {
+    studio_core::docs_pdf::Issuer {
+        name: st.name,
+        legal_name: st.legal_name,
+        address: st.address,
+        siret: st.siret,
+        vat_number: st.vat_number,
+        iban: st.iban,
+        bic: st.bic,
+    }
+}
+
+/// Nom de fichier sûr pour l'en-tête Content-Disposition (ASCII seulement).
+fn pdf_filename(base: &str) -> String {
+    let mut out = String::new();
+    for ch in base.chars() {
+        let c = match ch {
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'à' | 'â' => 'a',
+            'î' | 'ï' => 'i',
+            'ô' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            c if c.is_ascii_alphanumeric() || c == '-' || c == '_' => c,
+            _ => '-',
+        };
+        if !(c == '-' && out.ends_with('-')) {
+            out.push(c);
+        }
+    }
+    let t = out.trim_matches('-');
+    format!("{}.pdf", if t.is_empty() { "document" } else { t })
+}
+
+fn pdf_response(bytes: Vec<u8>, filename: &str) -> axum::response::Response {
+    use axum::http::{HeaderValue, header};
+    use axum::response::IntoResponse;
+    let disposition = format!("attachment; filename=\"{}\"", pdf_filename(filename));
+    let mut res = bytes.into_response();
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/pdf"));
+    h.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_str(&disposition).unwrap_or(HeaderValue::from_static("attachment")),
+    );
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+    res
+}
+
+async fn render_invoice(s: &AppState, studio: Uuid, row: InvoiceRow) -> ApiResult<axum::response::Response> {
+    let settings: Settings = sqlx::query_as(SETTINGS_SQL).bind(studio).fetch_one(&s.db).await?;
+    let (client_name, client_address) = client_in_studio(s, studio, row.client_id).await?;
+    let iss = issuer(settings);
+    let bytes = studio_core::docs_pdf::invoice_pdf(&studio_core::docs_pdf::InvoicePdf {
+        issuer: &iss,
+        number: row.number.as_deref(),
+        issue_date: row.issue_date,
+        due_date: row.due_date,
+        currency: &row.currency,
+        client_name: &client_name,
+        client_address: client_address.as_deref(),
+        lines: &row.lines.0,
+        vat_rate: row.vat_rate as i64,
+        notes: &row.notes,
+        payment_link: row.payment_link.as_deref(),
+        paid: row.paid,
+        status: &row.status,
+    });
+    let name = match &row.number {
+        Some(n) => format!("Facture-{n}-{client_name}"),
+        None => format!("Facture-brouillon-{client_name}"),
+    };
+    Ok(pdf_response(bytes, &name))
+}
+
+async fn render_contract(s: &AppState, studio: Uuid, c: Contract) -> ApiResult<axum::response::Response> {
+    let settings: Settings = sqlx::query_as(SETTINGS_SQL).bind(studio).fetch_one(&s.db).await?;
+    let (client_name, client_address) = client_in_studio(s, studio, c.client_id).await?;
+    let (ip,): (Option<String>,) = sqlx::query_as("SELECT client_sign_ip FROM contracts WHERE id = $1")
+        .bind(c.id)
+        .fetch_one(&s.db)
+        .await?;
+    let iss = issuer(settings);
+    let bytes = studio_core::docs_pdf::contract_pdf(&studio_core::docs_pdf::ContractPdf {
+        issuer: &iss,
+        title: &c.title,
+        version: c.version,
+        effective_date: c.effective_date,
+        client_name: &client_name,
+        client_address: client_address.as_deref(),
+        sections: &c.sections.0,
+        studio_signer: c.studio_signer.as_deref(),
+        studio_signed_at: c.studio_signed_at,
+        client_signer: c.client_signer.as_deref(),
+        client_signed_at: c.client_signed_at,
+        client_sign_ip: ip.as_deref(),
+    });
+    Ok(pdf_response(bytes, &format!("{}-V{}-{}", c.title, c.version, client_name)))
+}
+
+async fn invoice_pdf(
+    State(s): State<AppState>,
+    auth: MemberSession,
+    Path((studio, id)): Path<(Uuid, Uuid)>,
+) -> ApiResult<axum::response::Response> {
+    auth.check_studio(studio)?;
+    let row: InvoiceRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {INVOICE_COLS} FROM invoices WHERE id = $1 AND studio_id = $2"
+    )))
+    .bind(id)
+    .bind(studio)
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    render_invoice(&s, studio, row).await
+}
+
+async fn public_invoice_pdf(State(s): State<AppState>, Path(token): Path<String>) -> ApiResult<axum::response::Response> {
+    if token.len() != 48 {
+        return Err(ApiError::NotFound);
+    }
+    let (studio,): (Uuid,) = sqlx::query_as("SELECT studio_id FROM invoices WHERE token = $1 AND status <> 'draft'")
+        .bind(&token)
+        .fetch_optional(&s.db)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    let row: InvoiceRow = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {INVOICE_COLS} FROM invoices WHERE token = $1")))
+        .bind(&token)
+        .fetch_one(&s.db)
+        .await?;
+    render_invoice(&s, studio, row).await
+}
+
+async fn contract_pdf(
+    State(s): State<AppState>,
+    auth: MemberSession,
+    Path((studio, id)): Path<(Uuid, Uuid)>,
+) -> ApiResult<axum::response::Response> {
+    auth.check_studio(studio)?;
+    let c = load_contract(&s, studio, id).await?;
+    render_contract(&s, studio, c).await
+}
+
+async fn public_contract_pdf(State(s): State<AppState>, Path(token): Path<String>) -> ApiResult<axum::response::Response> {
+    let pc = load_public_contract(&s, &token).await?;
+    let (studio,): (Uuid,) = sqlx::query_as("SELECT studio_id FROM contracts WHERE id = $1")
+        .bind(pc.contract.id)
+        .fetch_one(&s.db)
+        .await?;
+    render_contract(&s, studio, pc.contract).await
 }

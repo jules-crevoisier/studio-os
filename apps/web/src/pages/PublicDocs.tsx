@@ -1,4 +1,4 @@
-import { Printer } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Contract, Invoice, StudioSettings } from '../api'
 import { ContractPage, InvoicePage, euros } from '../components/Docs'
@@ -50,7 +50,7 @@ export function PublicContract({ token }: { token: string }) {
           </div>
         )}
         {c.status === 'void' && <p className="muted no-print">Une nouvelle version vous a été envoyée par {c.studio_name}.</p>}
-        {c.status === 'signed' && <button className="btn no-print" onClick={() => window.print()}><Printer size={13} />Imprimer ou enregistrer en PDF</button>}
+        {c.status !== 'void' && <a className="btn no-print" style={{ textDecoration: 'none', alignSelf: 'flex-start' }} href={`/api/public/contracts/${token}/pdf`} download><Download size={13} />{c.status === 'signed' ? 'Télécharger le contrat signé (PDF)' : 'Télécharger le PDF'}</a>}
       </div>
     </div>
   )
@@ -73,7 +73,7 @@ export function PublicInvoice({ token }: { token: string }) {
         <InvoicePage inv={inv} studio={inv.studio} clientName={inv.client_name} clientAddress={inv.client_address} />
         <div className="row no-print" style={{ flex: 'none' }}>
           {inv.payment_link && inv.status === 'sent' && <a className="btn primary" style={{ flex: 'none', textDecoration: 'none' }} href={inv.payment_link} target="_blank" rel="noreferrer">Payer en ligne</a>}
-          <button className="btn" style={{ flex: 'none' }} onClick={() => window.print()}><Printer size={13} />Télécharger en PDF</button>
+          <a className="btn" style={{ flex: 'none', textDecoration: 'none' }} href={`/api/public/invoices/${token}/pdf`} download><Download size={13} />Télécharger en PDF</a>
         </div>
       </div>
     </div>
