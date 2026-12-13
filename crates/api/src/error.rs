@@ -14,6 +14,10 @@ pub enum ApiError {
     #[error("accès refusé")]
     Forbidden,
     #[error("{0}")]
+    Conflict(String),
+    #[error("réponses incomplètes ou invalides")]
+    Invalid(Vec<studio_core::forms::AnswerError>),
+    #[error("{0}")]
     BadRequest(String),
     #[error(transparent)]
     Db(#[from] sqlx::Error),
@@ -28,6 +32,8 @@ impl IntoResponse for ApiError {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
             ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             ApiError::Forbidden => StatusCode::FORBIDDEN,
+            ApiError::Conflict(_) => StatusCode::CONFLICT,
+            ApiError::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
             ApiError::Db(sqlx::Error::Database(e)) if e.is_unique_violation() => {
                 StatusCode::CONFLICT
             }
@@ -42,7 +48,11 @@ impl IntoResponse for ApiError {
         } else {
             self.to_string()
         };
-        (status, Json(json!({ "error": msg }))).into_response()
+        let details = match &self {
+            ApiError::Invalid(errs) => json!(errs),
+            _ => serde_json::Value::Null,
+        };
+        (status, Json(json!({ "error": msg, "details": details }))).into_response()
     }
 }
 

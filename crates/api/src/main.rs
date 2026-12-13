@@ -5,6 +5,7 @@ use tracing_subscriber::EnvFilter;
 
 mod auth;
 mod error;
+mod forms;
 mod mail;
 mod routes;
 mod steps;

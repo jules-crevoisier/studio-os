@@ -41,6 +41,14 @@ export interface ProjectDetail {
   steps: Step[]
 }
 
+export interface ProjectForm {
+  step_key: string
+  form_id: string
+  token: string
+  submitted_at: string | null
+  profile: { scores: { key: string; low: string; high: string; value: number }[]; keywords: string[] } | null
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -67,6 +75,7 @@ export const api = {
   createProject: (s: string, p: { client_id: string; name: string; template: string }) =>
     post<ProjectDetail>(`/api/studios/${s}/projects`, p),
   project: (s: string, p: string) => call<ProjectDetail>(`/api/studios/${s}/projects/${p}`),
+  forms: (s: string, p: string) => call<ProjectForm[]>(`/api/studios/${s}/projects/${p}/forms`),
   setStep: (s: string, p: string, key: string, status: StepStatus) =>
     post<ProjectDetail>(`/api/studios/${s}/projects/${p}/steps/${key}/status`, { status }),
 }

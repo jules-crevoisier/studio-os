@@ -22,6 +22,7 @@ use crate::{
 pub fn router(state: AppState) -> Router {
     Router::new()
         .merge(auth::router())
+        .merge(crate::forms::router())
         .route("/health", get(|| async { "ok" }))
         .route("/api/templates", get(list_templates))
         .route(
@@ -220,6 +221,7 @@ async fn create_project(
         .execute(&mut *tx)
         .await?;
     }
+    crate::forms::create_for_project(&mut tx, studio, id, &template).await?;
     tx.commit().await?;
     load_project(&s, studio, id).await.map(Json)
 }

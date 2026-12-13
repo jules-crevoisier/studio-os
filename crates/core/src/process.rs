@@ -70,6 +70,9 @@ pub struct StepTemplate {
     pub kind: StepKind,
     pub audience: Audience,
     pub trigger: Trigger,
+    /// Questionnaire associé (identifiant d'un formulaire), pour les steps `Form`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -285,6 +288,7 @@ mod tests {
             kind: StepKind::Task,
             audience: Audience::Studio,
             trigger,
+            form: None,
         }
     }
 
