@@ -33,7 +33,9 @@ Tâches et agenda : `/taches` regroupe les tâches du studio (liste ou colonnes,
 
 Finance : `/finance` montre l'encaissé de l'année comparé à l'an dernier, l'histogramme mensuel, les factures ouvertes par ancienneté (relance et encaissement depuis la ligne, paiements partiels) et le détail par client. `/finance/abonnements` suit les dépenses récurrentes du studio, `/finance/relances` active les relances automatiques (J-3, jour J, J+3 puis chaque semaine) et leurs textes. Les liens envoyés par e-mail utilisent `APP_URL`.
 
-Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`).
+Documents et bibliothèque : `/documents` et l'onglet Documents d'un client gèrent des pages rédigées (Markdown), des liens (Figma intégré) ou des fichiers (PDF affiché). Chaque publication crée une version (V1, V2…) que le client valide ou commente depuis son espace. `/bibliotheque` et l'onglet Bibliothèque rangent les fichiers en dossiers ; un fichier client n'est visible dans son espace qu'une fois partagé, et le client peut déposer ses propres fichiers. Les fichiers sont stockés dans `FILES_DIR` (défaut `./data/files`), 50 Mo au plus.
+
+Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`), `FILES_DIR` (défaut `./data/files`).
 
 ## Tests
 
