@@ -3,11 +3,12 @@ import {
   NotebookPen, Receipt, Send, Sparkles, SquareDashed, SquareKanban, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, type Me, type Message, type Room, type RoomProject, type RoomStep } from '../api'
+import { api, type Board, type Me, type Message, type Room, type RoomProject, type RoomStep } from '../api'
+import { BoardView } from '../components/BoardView'
 import { euros } from '../components/Docs'
 import { Pastille } from '../components/PhaseBar'
 
-type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires'
+type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'boards'
 const I = 16
 
 const KIND: Record<string, string> = {
@@ -107,6 +108,8 @@ function ClientRoom({ onLogout }: { onLogout: () => void }) {
       onSend={(body) => api.sendRoomMessage(body).then(setMessages)}
       onReview={(p, k, d, c) => api.review(p, k, d, c).then((r) => { setRoom(r); api.roomMessages().then(setMessages) })}
       onDismissWelcome={() => { api.dismissWelcome(); setRoom({ ...room, welcome: { ...room.welcome, show: false } }) }}
+      loadBoard={api.roomBoard}
+      onBoardChanged={() => { api.room().then(setRoom); api.roomMessages().then(setMessages) }}
       onLogout={onLogout}
     />
   )
@@ -127,7 +130,7 @@ export function RoomPreview({ studioId, clientId, onExit }: { studioId: string; 
   return (
     <div className="as-client">
       <div className="as-client-pill"><Eye size={13} />Vue client<button onClick={onExit} title="Quitter la vue client"><X size={12} /></button></div>
-      <RoomView room={room} messages={messages} preview />
+      <RoomView room={room} messages={messages} preview loadBoard={(id) => api.board(studioId, id)} />
     </div>
   )
 }
@@ -144,12 +147,16 @@ type ViewProps = {
   onReview?: (project: string, key: string, decision: 'approved' | 'changes', comment: string) => Promise<unknown>
   onDismissWelcome?: () => void
   onLogout?: () => void
+  loadBoard: (id: string) => Promise<Board>
+  onBoardChanged?: () => void
 }
 
-function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome, onLogout }: ViewProps) {
+function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome, onLogout, loadBoard, onBoardChanged }: ViewProps) {
   const [tab, setTab] = useState<Tab>('apercu')
   const [chatOpen, setChatOpen] = useState(true)
   const [projectId, setProjectId] = useState(room.projects[0]?.id)
+  const [boardId, setBoardId] = useState<string | null>(null)
+  const openBoard = (id: string) => { setTab('boards'); setBoardId(id) }
   const project = room.projects.find((p) => p.id === projectId)
   const forms = room.projects.flatMap((p) => p.steps.filter((s) => s.kind === 'form' && s.status !== 'locked'))
   const nav: { id: Tab; label: string; icon: ReactNode; count?: number }[] = [
@@ -157,12 +164,13 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
     { id: 'contrats', label: 'Contrats', icon: <FileSignature size={I} />, count: room.contracts.filter((c) => c.status === 'sent').length },
     { id: 'factures', label: 'Factures', icon: <Receipt size={I} />, count: room.invoices.filter((i) => i.status === 'sent').length },
     { id: 'formulaires', label: 'Formulaires', icon: <NotebookPen size={I} />, count: forms.filter((f) => f.status !== 'done').length },
+    ...(room.boards.length ? [{ id: 'boards' as Tab, label: 'Boards', icon: <LayoutGrid size={I} />, count: room.boards.filter((b) => !b.chosen_direction).length }] : []),
   ]
   const later = [
     { label: 'Documents', icon: <FileText size={I} /> },
     { label: 'Bibliothèque', icon: <FolderOpen size={I} /> },
     { label: 'Artefacts', icon: <Box size={I} /> },
-    { label: 'Boards', icon: <LayoutGrid size={I} /> },
+    ...(room.boards.length ? [] : [{ label: 'Boards', icon: <LayoutGrid size={I} /> }]),
     { label: 'Canvas', icon: <SquareDashed size={I} /> },
     { label: 'Brand Hub', icon: <Sparkles size={I} /> },
   ]
@@ -186,7 +194,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
           </select>
         )}
         {nav.map((n) => (
-          <button key={n.id} className={`nav-item ${tab === n.id ? 'on' : ''}`} onClick={() => setTab(n.id)}>
+          <button key={n.id} className={`nav-item ${tab === n.id ? 'on' : ''}`} onClick={() => { setTab(n.id); setBoardId(null) }}>
             {n.icon}{n.label}{!!n.count && <span className="count">{n.count}</span>}
           </button>
         ))}
@@ -206,8 +214,19 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
         <div className="page">
           <div className="page-narrow">
             {tab === 'apercu' && (project
-              ? <RoomOverview key={project.id} project={project} preview={preview} onReview={onReview} />
+              ? <RoomOverview key={project.id} project={project} preview={preview} onReview={onReview} onOpenBoard={openBoard} />
               : <p className="muted">Aucun projet pour le moment.</p>)}
+            {tab === 'boards' && (boardId
+              ? <RoomBoard key={boardId} id={boardId} load={loadBoard} preview={preview} onBack={() => setBoardId(null)} onChanged={onBoardChanged} />
+              : <div className="board-grid">
+                  {room.boards.map((b) => (
+                    <button key={b.id} className="card board-card" onClick={() => setBoardId(b.id)}>
+                      <div className="covers">{[0, 1, 2, 3].map((i) => (b.covers[i] ? <img key={i} src={b.covers[i]} alt="" loading="lazy" /> : <span key={i} />))}</div>
+                      <div className="board-card-meta"><strong>{b.title}</strong><span className={`badge ${b.chosen_direction ? 'green' : 'blue'}`}>{b.chosen_direction ? 'Direction choisie' : 'À vous'}</span></div>
+                      <small className="faint">{b.images} images</small>
+                    </button>
+                  ))}
+                </div>)}
             {tab === 'contrats' && <Docs
               empty="Aucun contrat partagé pour le moment."
               rows={room.contracts.map((c) => ({
@@ -252,6 +271,33 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
   )
 }
 
+function RoomBoard({ id, load, preview, onBack, onChanged }: { id: string; load: (id: string) => Promise<Board>; preview?: boolean; onBack: () => void; onChanged?: () => void }) {
+  const [b, setB] = useState<Board | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => { load(id).then(setB, (e) => setErr(e.message)) }, [id, load])
+  if (!b) return <p className={err ? 'error' : 'muted'}>{err ?? 'Chargement…'}</p>
+  return (
+    <>
+      <div className="board-head">
+        <button className="link" onClick={onBack}>← Tous les boards</button>
+      </div>
+      <div className="room-head">
+        <h1>{b.title}</h1>
+        <p className="muted small">{b.chosen_direction ? 'Merci ! Le studio repart de la direction que vous avez choisie.' : "Dites-nous ce qui vous parle image par image, puis choisissez la direction qui vous ressemble le plus."}</p>
+      </div>
+      {err && <p className="error">{err}</p>}
+      <BoardView
+        board={b}
+        readOnly={preview}
+        client={preview ? undefined : {
+          onVote: (item, vote) => api.vote(b.id, item, vote).then(setB, (e) => setErr(e.message)),
+          onChoose: (d, c) => api.chooseDirection(b.id, d, c).then((x) => { setB(x); onChanged?.() }),
+        }}
+      />
+    </>
+  )
+}
+
 function Docs({ rows, empty }: { rows: { key: string; href?: string; title: string; sub: string; badge: string[] }[]; empty: string }) {
   if (!rows.length) return <div className="empty"><h2>Rien de partagé pour l'instant</h2><p>{empty}</p></div>
   return (
@@ -267,7 +313,7 @@ function Docs({ rows, empty }: { rows: { key: string; href?: string; title: stri
   )
 }
 
-function RoomOverview({ project, preview, onReview }: { project: RoomProject; preview?: boolean; onReview?: ViewProps['onReview'] }) {
+function RoomOverview({ project, preview, onReview, onOpenBoard }: { project: RoomProject; preview?: boolean; onReview?: ViewProps['onReview']; onOpenBoard: (id: string) => void }) {
   const [phase, setPhase] = useState(project.phases.find((p) => p.state === 'current')?.name ?? project.phases[0]?.name)
   const [open, setOpen] = useState<string | null>(null)
   const steps = project.steps.filter((s) => s.stage === phase)
@@ -303,7 +349,7 @@ function RoomOverview({ project, preview, onReview }: { project: RoomProject; pr
         <div className="card panel">
           <div className="panel-title">{phase}</div>
           {steps.length ? steps.map((s) => (
-            <StepRow key={s.key} projectId={project.id} s={s} open={open === s.key} onToggle={() => setOpen(open === s.key ? null : s.key)} preview={preview} onReview={onReview} />
+            <StepRow key={s.key} projectId={project.id} s={s} open={open === s.key} onToggle={() => setOpen(open === s.key ? null : s.key)} preview={preview} onReview={onReview} onOpenBoard={onOpenBoard} />
           )) : <div className="item faint">Rien à afficher dans cette phase</div>}
         </div>
       </div>
@@ -311,8 +357,8 @@ function RoomOverview({ project, preview, onReview }: { project: RoomProject; pr
   )
 }
 
-function StepRow({ projectId, s, open, onToggle, preview, onReview }: {
-  projectId: string; s: RoomStep; open: boolean; onToggle: () => void; preview?: boolean; onReview?: ViewProps['onReview']
+function StepRow({ projectId, s, open, onToggle, preview, onReview, onOpenBoard }: {
+  projectId: string; s: RoomStep; open: boolean; onToggle: () => void; preview?: boolean; onReview?: ViewProps['onReview']; onOpenBoard: (id: string) => void
 }) {
   const [comment, setComment] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -335,6 +381,7 @@ function StepRow({ projectId, s, open, onToggle, preview, onReview }: {
         </span>
         <div className="t"><span>{s.title}</span><small>{KIND[s.kind] ?? s.kind}{s.finished_at ? ` · ${new Date(s.finished_at).toLocaleDateString('fr-FR')}` : ''}</small></div>
         {link && <a className="btn sm" href={link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{linkLabel}<ArrowUpRight size={12} /></a>}
+        {a?.type === 'board' && <button className="btn sm" onClick={() => onOpenBoard(a.id)}>Choisir une direction</button>}
         {a?.type === 'review' && <button className="btn sm">{s.kind === 'onboarding' ? 'Répondre' : 'Donner mon avis'}</button>}
         <span className={`badge ${t.cls}`}>{t.label}</span>
       </div>

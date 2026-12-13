@@ -114,6 +114,7 @@ export type RoomAction =
   | { type: 'contract'; token: string }
   | { type: 'invoice'; token: string }
   | { type: 'review' }
+  | { type: 'board'; id: string }
   | { type: 'waiting' }
 export interface RoomStep extends Step { action: RoomAction | null; last_review: RoomReview | null }
 export interface RoomPhase { name: string; state: 'done' | 'current' | 'upcoming'; total: number; done: number }
@@ -124,7 +125,23 @@ export interface Room {
   welcome: { title: string; body: string; show: boolean }
   projects: RoomProject[]
   contracts: { id: string; title: string; status: Contract['status']; version: number; token: string; client_signed_at: string | null }[]
+  boards: BoardSummary[]
   invoices: { id: string; number: string | null; due_date: string; total: number; currency: string; status: Invoice['status']; token: string }[]
+}
+export interface Swatch { hex: string; name: string }
+export interface Direction { key: string; name: string; summary: string; palette: Swatch[]; fonts: { display: string; body: string } | null; fit: number | null }
+export interface BoardItem {
+  id: string; direction: string | null; url: string; thumb: string | null; width: number | null; height: number | null
+  caption: string; credit: string | null; source_url: string | null; client_vote: 'like' | 'dislike' | null; client_comment: string | null
+}
+export interface Board {
+  id: string; client_id: string | null; project_id: string | null; title: string; status: 'draft' | 'shared'
+  chosen_direction: string | null; chosen_comment: string | null; chosen_at: string | null
+  directions: Direction[]; items: BoardItem[]
+}
+export interface BoardSummary {
+  id: string; client_id: string | null; project_id: string | null; title: string; status: 'draft' | 'shared'
+  chosen_direction: string | null; updated_at: string; images: number; covers: string[]
 }
 export interface Message { id: string; author_kind: 'member' | 'client'; author_name: string; body: string; created_at: string }
 
@@ -190,6 +207,23 @@ export const api = {
   clientMessages: (s: string, c: string) => call<Message[]>(`/api/studios/${s}/clients/${c}/messages`),
   sendClientMessage: (s: string, c: string, body: string) => post<Message[]>(`/api/studios/${s}/clients/${c}/messages`, { body }),
   reviews: (s: string, p: string) => call<RoomReview[]>(`/api/studios/${s}/projects/${p}/reviews`),
+  // Boards
+  directionCatalogue: () => call<Direction[]>('/api/moodboard-directions'),
+  boards: (s: string, client?: string) => call<BoardSummary[]>(`/api/studios/${s}/boards${client ? `?client=${client}` : ''}`),
+  createBoard: (s: string, v: { title?: string; client_id?: string; project_id?: string }) => post<Board>(`/api/studios/${s}/boards`, v),
+  generateBoard: (s: string, client_id: string, project_id?: string) => post<Board>(`/api/studios/${s}/boards/generate`, { client_id, project_id }),
+  board: (s: string, id: string) => call<Board>(`/api/studios/${s}/boards/${id}`),
+  renameBoard: (s: string, id: string, title: string) => call<Board>(`/api/studios/${s}/boards/${id}`, { method: 'PUT', body: JSON.stringify({ title }) }),
+  deleteBoard: (s: string, id: string) => call(`/api/studios/${s}/boards/${id}`, { method: 'DELETE' }),
+  shareBoard: (s: string, id: string) => post<Board>(`/api/studios/${s}/boards/${id}/share`, {}),
+  addBoardItem: (s: string, id: string, url: string, direction?: string | null) => post<Board>(`/api/studios/${s}/boards/${id}/items`, { url, direction }),
+  deleteBoardItem: (s: string, id: string, item: string) => call<Board>(`/api/studios/${s}/boards/${id}/items/${item}`, { method: 'DELETE' }),
+  addDirection: (s: string, id: string, key: string) => post<Board>(`/api/studios/${s}/boards/${id}/directions`, { key }),
+  deleteDirection: (s: string, id: string, key: string) => call<Board>(`/api/studios/${s}/boards/${id}/directions/${key}`, { method: 'DELETE' }),
+  moreImages: (s: string, id: string, key: string) => post<Board>(`/api/studios/${s}/boards/${id}/directions/${key}/more`, {}),
+  roomBoard: (id: string) => call<Board>(`/api/room/boards/${id}`),
+  vote: (id: string, item: string, vote: 'like' | 'dislike' | null, comment?: string) => post<Board>(`/api/room/boards/${id}/items/${item}/vote`, { vote, comment }),
+  chooseDirection: (id: string, direction: string, comment: string) => post<Board>(`/api/room/boards/${id}/choose`, { direction, comment }),
   setStep: (s: string, p: string, key: string, status: StepStatus) =>
     post<ProjectDetail>(`/api/studios/${s}/projects/${p}/steps/${key}/status`, { status }),
 }

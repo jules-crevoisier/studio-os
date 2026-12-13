@@ -4,8 +4,10 @@ use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
 mod auth;
+mod boards;
 mod error;
 mod forms;
+mod images;
 mod mail;
 mod paperwork;
 mod room;
@@ -16,6 +18,8 @@ mod steps;
 pub struct AppState {
     pub db: sqlx::PgPool,
     pub mailer: mail::SharedMailer,
+    /// Client HTTP sortant (recherche d'images).
+    pub http: reqwest::Client,
     /// Cookies `Secure` (désactivé seulement en dev HTTP local).
     pub secure_cookies: bool,
 }
@@ -35,6 +39,10 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         db,
         mailer: std::sync::Arc::new(mail::LogMailer),
+        http: reqwest::Client::builder()
+            .user_agent("studio-os/0.1")
+            .timeout(std::time::Duration::from_secs(10))
+            .build()?,
         secure_cookies,
     };
     tokio::spawn(steps::delay_ticker(state.clone()));

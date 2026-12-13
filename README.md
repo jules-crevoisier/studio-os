@@ -25,7 +25,9 @@ Connexion : sans mot de passe, par code à 6 chiffres envoyé par e-mail (membre
 
 Espace client : `http://localhost:5173/r/<identifiant-du-studio>` (ex. `/r/demo`). Le client se connecte avec son e-mail et un code, voit ses phases, valide ou commente les étapes, signe ses contrats, règle ses factures et écrit au studio. Côté studio, « Voir comme le client » affiche la même page, encadrée de rouge, sans pouvoir agir.
 
-Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`.
+Moodboards : « Générer depuis le quiz » (page Boards ou onglet Boards d'un client) crée trois directions à partir du profil de marque, avec des photos libres de droits trouvées sur Openverse. En anonyme, Openverse limite les rafales ; avec `OPENVERSE_TOKEN` (jeton client gratuit), les quotas sont plus larges.
+
+Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif).
 
 ## Tests
 
