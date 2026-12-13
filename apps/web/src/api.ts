@@ -126,6 +126,7 @@ export interface Room {
   projects: RoomProject[]
   contracts: { id: string; title: string; status: Contract['status']; version: number; token: string; client_signed_at: string | null }[]
   boards: BoardSummary[]
+  brand_hub: boolean
   invoices: { id: string; number: string | null; due_date: string; total: number; currency: string; status: Invoice['status']; token: string }[]
 }
 export interface Swatch { hex: string; name: string }
@@ -142,6 +143,25 @@ export interface Board {
 export interface BoardSummary {
   id: string; client_id: string | null; project_id: string | null; title: string; status: 'draft' | 'shared'
   chosen_direction: string | null; updated_at: string; images: number; covers: string[]
+}
+export type HubBlock = { id: string } & (
+  | { type: 'heading'; text: string }
+  | { type: 'text'; text: string }
+  | { type: 'image'; url: string; caption: string }
+  | { type: 'gallery'; images: { url: string; caption: string; credit?: string | null }[] }
+  | { type: 'palette' } | { type: 'type' } | { type: 'logos' } | { type: 'downloads' } | { type: 'divider' }
+  | { type: 'keywords'; words: string[] }
+  | { type: 'scales'; items: { low: string; high: string; value: number }[] }
+  | { type: 'do_dont'; dos: string[]; donts: string[] }
+  | { type: 'quote'; text: string; author: string }
+)
+export interface HubDoc {
+  styles: { colors: { name: string; hex: string }[]; fonts: { display: string; body: string }; logos: { name: string; url: string; background: string }[] }
+  pages: { id: string; title: string; blocks: HubBlock[] }[]
+}
+export interface BrandHub {
+  brand_name: string; doc: HubDoc; status: 'draft' | 'published'; token: string; has_password: boolean
+  published_at: string | null; updated_at: string; ai_brief: string
 }
 export interface Message { id: string; author_kind: 'member' | 'client'; author_name: string; body: string; created_at: string }
 
@@ -224,6 +244,16 @@ export const api = {
   roomBoard: (id: string) => call<Board>(`/api/room/boards/${id}`),
   vote: (id: string, item: string, vote: 'like' | 'dislike' | null, comment?: string) => post<Board>(`/api/room/boards/${id}/items/${item}/vote`, { vote, comment }),
   chooseDirection: (id: string, direction: string, comment: string) => post<Board>(`/api/room/boards/${id}/choose`, { direction, comment }),
+  // Brand Hub
+  brandHub: (s: string, c: string) => call<BrandHub>(`/api/studios/${s}/clients/${c}/brand-hub`),
+  createBrandHub: (s: string, c: string) => post<BrandHub>(`/api/studios/${s}/clients/${c}/brand-hub`, {}),
+  saveBrandHub: (s: string, c: string, v: { brand_name: string; doc: HubDoc }) =>
+    call<BrandHub>(`/api/studios/${s}/clients/${c}/brand-hub`, { method: 'PUT', body: JSON.stringify(v) }),
+  publishBrandHub: (s: string, c: string, password: string | null) => post<BrandHub>(`/api/studios/${s}/clients/${c}/brand-hub/publish`, { password }),
+  unpublishBrandHub: (s: string, c: string) => post<BrandHub>(`/api/studios/${s}/clients/${c}/brand-hub/unpublish`, {}),
+  roomBrandHub: () => call<BrandHub>('/api/room/brand-hub'),
+  publicBrandHub: (token: string, password?: string) =>
+    call<BrandHub>(`/api/public/brand/${token}`, { headers: password ? { 'x-brand-password': password } : {} }),
   setStep: (s: string, p: string, key: string, status: StepStatus) =>
     post<ProjectDetail>(`/api/studios/${s}/projects/${p}/steps/${key}/status`, { status }),
 }

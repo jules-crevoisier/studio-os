@@ -5,6 +5,7 @@ use tracing_subscriber::EnvFilter;
 
 mod auth;
 mod boards;
+mod brandhub;
 mod error;
 mod forms;
 mod images;

@@ -58,7 +58,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   useEffect(reload, [reload])
 
   const asClient = path.match(/^\/clients\/([0-9a-f-]{36})\/vue-client$/)
-  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|boards)(?:\/([0-9a-f-]{36}))?)?$/)
+  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|boards|brand-hub)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
   const boardMatch = path.match(/^\/boards\/([0-9a-f-]{36})$/)
   const all = [...NAV, ...WORK]

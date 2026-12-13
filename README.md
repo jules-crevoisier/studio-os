@@ -27,6 +27,8 @@ Espace client : `http://localhost:5173/r/<identifiant-du-studio>` (ex. `/r/demo`
 
 Moodboards : « Générer depuis le quiz » (page Boards ou onglet Boards d'un client) crée trois directions à partir du profil de marque, avec des photos libres de droits trouvées sur Openverse. En anonyme, Openverse limite les rafales ; avec `OPENVERSE_TOKEN` (jeton client gratuit), les quotas sont plus larges.
 
+Brand Hub : onglet Brand Hub de la fiche client. Le premier jet reprend la direction choisie sur le moodboard, le profil du quiz et les images aimées. Une fois publié, il apparaît dans l'espace client et sur `/b/<lien>` (mot de passe facultatif), avec variables CSS, palette JSON et une fiche Markdown pour les IA.
+
 Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif).
 
 ## Tests

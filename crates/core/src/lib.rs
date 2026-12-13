@@ -8,3 +8,4 @@ pub mod paperwork;
 pub mod process;
 pub mod templates;
 pub mod moodboard;
+pub mod brandhub;
