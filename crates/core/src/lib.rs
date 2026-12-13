@@ -15,3 +15,4 @@ pub mod library;
 pub mod pdf_metrics;
 pub mod pdf;
 pub mod docs_pdf;
+pub mod stripe;

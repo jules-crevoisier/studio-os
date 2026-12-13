@@ -37,7 +37,9 @@ Documents et bibliothèque : `/documents` et l'onglet Documents d'un client gèr
 
 PDF : contrats et factures sont générés par le serveur (Rust, sans dépendance externe, polices standard Helvetica) : `GET /api/studios/{s}/invoices/{id}/pdf`, `GET /api/studios/{s}/contracts/{id}/pdf`, et côté client `GET /api/public/invoices/{token}/pdf`, `GET /api/public/contracts/{token}/pdf`. La facture reprend les mentions légales (TVA non applicable art. 293 B si TVA à 0, pénalités de retard, indemnité de 40 €), les acomptes déjà réglés et le reste à payer ; le contrat signé porte les noms, dates et heures (heure de Paris) des deux signatures.
 
-Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`), `FILES_DIR` (défaut `./data/files`).
+Paiement par carte (Stripe) : dans Réglages, le studio colle sa clé secrète Stripe (vérifiée auprès de Stripe) et le secret de signature de son webhook, à créer dans Stripe sur l'adresse affichée (`/api/webhooks/stripe/{studio}`, événements `checkout.session.completed` et `checkout.session.async_payment_succeeded`). Le client voit alors « Payer par carte » sur sa facture : une session Stripe Checkout est créée pour le reste dû, et le webhook signé enregistre l'encaissement (une seule fois par session), solde la facture, termine l'étape du projet et prévient dans la discussion. `STRIPE_API_URL` permet de pointer vers un faux serveur en test.
+
+Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`), `FILES_DIR` (défaut `./data/files`), `STRIPE_API_URL` (défaut `https://api.stripe.com`).
 
 ## Tests
 

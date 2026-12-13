@@ -197,6 +197,7 @@ export interface FinanceOverview {
 }
 export interface Payment { id: string; amount: number; paid_on: string; note: string }
 export interface Payments { total: number; paid: number; status: Invoice['status']; payments: Payment[] }
+export interface StripeConfig { enabled: boolean; key_hint: string | null; test_mode: boolean; webhook_configured: boolean; webhook_url: string }
 export interface ReminderSettings { enabled: boolean; texts: { before: string; due: string; after: string } }
 export type Cycle = 'monthly' | 'quarterly' | 'yearly'
 export interface SubscriptionInput { name: string; amount: number; currency: string; cycle: Cycle; anchor_date: string; category: string; url: string | null; active: boolean }
@@ -255,6 +256,9 @@ export const api = {
   project: (s: string, p: string) => call<ProjectDetail>(`/api/studios/${s}/projects/${p}`),
   forms: (s: string, p: string) => call<ProjectForm[]>(`/api/studios/${s}/projects/${p}/forms`),
   settings: (s: string) => call<StudioSettings>(`/api/studios/${s}/settings`),
+  stripe: (s: string) => call<StripeConfig>(`/api/studios/${s}/stripe`),
+  saveStripe: (s: string, v: { secret_key?: string; webhook_secret?: string }) => call<StripeConfig>(`/api/studios/${s}/stripe`, { method: 'PUT', body: JSON.stringify(v) }),
+  disableStripe: (s: string) => call<StripeConfig>(`/api/studios/${s}/stripe`, { method: 'DELETE' }),
   saveSettings: (s: string, v: StudioSettings) => call<StudioSettings>(`/api/studios/${s}/settings`, { method: 'PUT', body: JSON.stringify(v) }),
   contracts: (s: string, c: string) => call<Contract[]>(`/api/studios/${s}/clients/${c}/contracts`),
   createContract: (s: string, c: string, project_id?: string) => post<Contract>(`/api/studios/${s}/clients/${c}/contracts`, { project_id }),
