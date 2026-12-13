@@ -13,6 +13,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { ProcessDetail, ProcessList } from './pages/ProcessPage'
 import { Soon } from './pages/Soon'
+import { FinancePage } from './pages/Finance'
 import { RoomPreview } from './pages/Room'
 import { BoardEditor, BoardsList } from './pages/Boards'
 import { AgendaPage } from './pages/Agenda'
@@ -63,12 +64,13 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|boards|brand-hub|taches)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
   const boardMatch = path.match(/^\/boards\/([0-9a-f-]{36})$/)
+  const financeMatch = path.match(/^\/finance(?:\/(abonnements|relances))?$/)
   const all = [...NAV, ...WORK]
   const current = clientMatch
     ? { label: clients.find((c) => c.id === clientMatch[1])?.name ?? 'Client', icon: null }
     : path === '/reglages'
       ? { label: 'Réglages', icon: <MoreHorizontal size={I} /> }
-      : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : boardMatch ? WORK[3] : NAV[0])
+      : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : boardMatch ? WORK[3] : financeMatch ? NAV[3] : NAV[0])
   const firstName = me.name.split(' ')[0]
 
   // Bien démarrer : étapes réellement vérifiables aujourd'hui.
@@ -80,6 +82,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   else if (path === '/reglages') page = <SettingsPage studio={studio} />
   else if (path === '/agenda') page = <div className="page wide"><AgendaPage studioId={studio.id} clients={clients} projects={projects} /></div>
   else if (path === '/taches') page = <div className="page"><div className="page-narrow"><TasksPage me={me} studioId={studio.id} clients={clients} openTask={new URLSearchParams(location.search).get('t') ?? undefined} /></div></div>
+  else if (financeMatch) page = <div className="page"><div className="page-narrow"><FinancePage studioId={studio.id} clients={clients} tab={(financeMatch[1] as 'abonnements' | 'relances') ?? 'clients'} /></div></div>
   else if (boardMatch) page = <div className="page"><BoardEditor studio={studio} id={boardMatch[1]} clients={clients} /></div>
   else if (path === '/boards') page = <div className="page"><div className="page-narrow"><BoardsList studio={studio} clients={clients} /></div></div>
   else if (processMatch) page = <ProcessDetail id={processMatch[1]} />

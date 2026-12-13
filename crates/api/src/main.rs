@@ -7,6 +7,7 @@ mod auth;
 mod boards;
 mod brandhub;
 mod error;
+mod finance;
 mod forms;
 mod images;
 mod mail;
@@ -22,6 +23,8 @@ pub struct AppState {
     pub mailer: mail::SharedMailer,
     /// Client HTTP sortant (recherche d'images).
     pub http: reqwest::Client,
+    /// Adresse publique de l'app web, pour les liens des e-mails.
+    pub public_url: String,
     /// Cookies `Secure` (désactivé seulement en dev HTTP local).
     pub secure_cookies: bool,
 }
@@ -45,6 +48,10 @@ async fn main() -> anyhow::Result<()> {
             .user_agent("studio-os/0.1")
             .timeout(std::time::Duration::from_secs(10))
             .build()?,
+        public_url: std::env::var("APP_URL")
+            .unwrap_or_else(|_| "http://localhost:5173".into())
+            .trim_end_matches('/')
+            .to_string(),
         secure_cookies,
     };
     tokio::spawn(steps::delay_ticker(state.clone()));

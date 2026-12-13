@@ -10,3 +10,4 @@ pub mod templates;
 pub mod moodboard;
 pub mod brandhub;
 pub mod calendar;
+pub mod finance;

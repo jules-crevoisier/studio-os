@@ -181,6 +181,7 @@ struct RoomInvoice {
     currency: String,
     status: String,
     token: String,
+    paid: i64,
 }
 
 /// Étapes que le client valide lui-même depuis son espace.
@@ -235,8 +236,9 @@ async fn load_room(s: &AppState, studio: Uuid, client: Uuid) -> ApiResult<Room> 
     .fetch_all(&s.db)
     .await?;
     let invoices = sqlx::query_as(
-        "SELECT id, number, due_date, total, currency, status, token FROM invoices
-         WHERE studio_id = $1 AND client_id = $2 AND status <> 'draft' ORDER BY issue_date DESC, number DESC",
+        "SELECT id, number, due_date, total, currency, status, token,
+                COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id = invoices.id), 0)::BIGINT AS paid
+         FROM invoices WHERE studio_id = $1 AND client_id = $2 AND status <> 'draft' ORDER BY issue_date DESC, number DESC",
     )
     .bind(studio)
     .bind(client)

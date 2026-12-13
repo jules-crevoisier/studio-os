@@ -31,7 +31,9 @@ Brand Hub : onglet Brand Hub de la fiche client. Le premier jet reprend la direc
 
 Tâches et agenda : `/taches` regroupe les tâches du studio (liste ou colonnes, sous-tâches, échéances, assignation) et les étapes de process à faire côté studio. `/agenda` affiche semaine, mois et timeline des projets ; les échéances de tâches, de factures et de projets s'y ajoutent seules. « Lien iCal » donne un flux à ajouter dans Google Agenda, Apple Calendrier ou Outlook. Le prochain rendez-vous d'un client apparaît dans son espace.
 
-Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif).
+Finance : `/finance` montre l'encaissé de l'année comparé à l'an dernier, l'histogramme mensuel, les factures ouvertes par ancienneté (relance et encaissement depuis la ligne, paiements partiels) et le détail par client. `/finance/abonnements` suit les dépenses récurrentes du studio, `/finance/relances` active les relances automatiques (J-3, jour J, J+3 puis chaque semaine) et leurs textes. Les liens envoyés par e-mail utilisent `APP_URL`.
+
+Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`).
 
 ## Tests
 

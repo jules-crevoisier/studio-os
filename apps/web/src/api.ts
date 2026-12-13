@@ -97,6 +97,7 @@ export interface Invoice {
   token: string
   totals: { subtotal: number; vat: number; total: number }
   overdue: boolean
+  paid: number
 }
 export interface StudioSettings {
   name: string
@@ -128,7 +129,7 @@ export interface Room {
   boards: BoardSummary[]
   brand_hub: boolean
   events: CalEvent[]
-  invoices: { id: string; number: string | null; due_date: string; total: number; currency: string; status: Invoice['status']; token: string }[]
+  invoices: { id: string; number: string | null; due_date: string; total: number; currency: string; status: Invoice['status']; token: string; paid: number }[]
 }
 export interface Swatch { hex: string; name: string }
 export interface Direction { key: string; name: string; summary: string; palette: Swatch[]; fonts: { display: string; body: string } | null; fit: number | null }
@@ -180,6 +181,28 @@ export type EventInput = Omit<CalEvent, 'id'>
 export interface Marker { kind: 'task' | 'invoice' | 'project_end'; title: string; date: string; client_id: string | null; target: string }
 export interface Message { id: string; author_kind: 'member' | 'client'; author_name: string; body: string; created_at: string }
 
+export type OpenState = 'overdue' | 'partial' | 'sent'
+export type Bucket = 'a_venir' | '1_30' | '31_60' | '61_90' | '90_plus'
+export interface OpenInvoice {
+  id: string; client_id: string; number: string | null; issue_date: string; due_date: string; currency: string
+  total: number; paid: number; remaining: number; state: OpenState; bucket: Bucket; last_reminder: string | null; reminders: number
+}
+export interface FinanceOverview {
+  year: number; currency: string; received: number; received_last_year_to_date: number; received_last_year: number
+  open_total: number; overdue_total: number
+  months: { month: number; received: number; last_year: number }[]
+  open: OpenInvoice[]; aging: Record<Bucket, number>
+  clients: { client_id: string; paid: number; open: number; overdue: number }[]
+  reminders_enabled: boolean
+}
+export interface Payment { id: string; amount: number; paid_on: string; note: string }
+export interface Payments { total: number; paid: number; status: Invoice['status']; payments: Payment[] }
+export interface ReminderSettings { enabled: boolean; texts: { before: string; due: string; after: string } }
+export type Cycle = 'monthly' | 'quarterly' | 'yearly'
+export interface SubscriptionInput { name: string; amount: number; currency: string; cycle: Cycle; anchor_date: string; category: string; url: string | null; active: boolean }
+export interface Subscription extends SubscriptionInput { id: string; next_payment: string; monthly: number }
+export interface Subscriptions { subscriptions: Subscription[]; monthly_total: number; yearly_total: number; by_category: Record<string, number>; renewals: { id: string; date: string }[] }
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -227,6 +250,17 @@ export const api = {
   saveInvoice: (s: string, id: string, v: Pick<Invoice, 'issue_date' | 'due_date' | 'lines' | 'vat_rate' | 'notes' | 'payment_link'>) =>
     call<Invoice>(`/api/studios/${s}/invoices/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
   publishInvoice: (s: string, id: string) => post<Invoice>(`/api/studios/${s}/invoices/${id}/publish`, {}),
+  finance: (s: string, year?: number) => call<FinanceOverview>(`/api/studios/${s}/finance${year ? `?year=${year}` : ''}`),
+  payments: (s: string, id: string) => call<Payments>(`/api/studios/${s}/invoices/${id}/payments`),
+  addPayment: (s: string, id: string, v: { amount?: number; paid_on?: string; note?: string }) => post<Payments>(`/api/studios/${s}/invoices/${id}/payments`, v),
+  deletePayment: (s: string, id: string, pid: string) => call<Payments>(`/api/studios/${s}/invoices/${id}/payments/${pid}`, { method: 'DELETE' }),
+  remind: (s: string, id: string) => post<{ sent_to: string; sent_at: string }>(`/api/studios/${s}/invoices/${id}/remind`, {}),
+  reminderSettings: (s: string) => call<ReminderSettings>(`/api/studios/${s}/finance/reminders`),
+  saveReminderSettings: (s: string, v: ReminderSettings) => call<ReminderSettings>(`/api/studios/${s}/finance/reminders`, { method: 'PUT', body: JSON.stringify(v) }),
+  subscriptions: (s: string, month?: string) => call<Subscriptions>(`/api/studios/${s}/subscriptions${month ? `?month=${month}` : ''}`),
+  createSubscription: (s: string, v: SubscriptionInput) => post<Subscription>(`/api/studios/${s}/subscriptions`, v),
+  updateSubscription: (s: string, id: string, v: SubscriptionInput) => call<Subscription>(`/api/studios/${s}/subscriptions/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteSubscription: (s: string, id: string) => call<{ ok: boolean }>(`/api/studios/${s}/subscriptions/${id}`, { method: 'DELETE' }),
   markPaid: (s: string, id: string) => post<Invoice>(`/api/studios/${s}/invoices/${id}/paid`, {}),
   // Espace client
   publicStudio: (slug: string) => call<{ name: string; slug: string }>(`/api/public/studios/${slug}`),
