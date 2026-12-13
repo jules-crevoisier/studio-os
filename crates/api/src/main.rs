@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
+mod artifacts;
 mod auth;
 mod boards;
 mod brandhub;

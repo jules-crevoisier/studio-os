@@ -33,6 +33,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::documents::router())
         .merge(crate::stripe::router())
         .merge(crate::processes::router())
+        .merge(crate::artifacts::router())
         .route("/health", get(|| async { "ok" }))
         .route("/api/templates", get(list_templates))
         .route(

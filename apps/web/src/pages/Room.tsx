@@ -10,8 +10,9 @@ import { euros } from '../components/Docs'
 import { Pastille } from '../components/PhaseBar'
 import { RoomDocuments } from './Documents'
 import { LibraryView } from './Library'
+import { ArtifactsView } from './Artifacts'
 
-type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'documents' | 'bibliotheque' | 'boards' | 'brand-hub'
+type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'documents' | 'bibliotheque' | 'artefacts' | 'boards' | 'brand-hub'
 const I = 16
 
 const KIND: Record<string, string> = {
@@ -171,11 +172,11 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
     { id: 'formulaires', label: 'Formulaires', icon: <NotebookPen size={I} />, count: forms.filter((f) => f.status !== 'done').length },
     { id: 'documents', label: 'Documents', icon: <FileText size={I} /> },
     { id: 'bibliotheque', label: 'Bibliothèque', icon: <FolderOpen size={I} /> },
+    { id: 'artefacts', label: 'Artefacts', icon: <Box size={I} /> },
     ...(room.brand_hub ? [{ id: 'brand-hub' as Tab, label: 'Brand Hub', icon: <Sparkles size={I} />, count: 0 }] : []),
     ...(room.boards.length ? [{ id: 'boards' as Tab, label: 'Boards', icon: <LayoutGrid size={I} />, count: room.boards.filter((b) => !b.chosen_direction).length }] : []),
   ]
   const later = [
-    { label: 'Artefacts', icon: <Box size={I} /> },
     ...(room.boards.length ? [] : [{ label: 'Boards', icon: <LayoutGrid size={I} /> }]),
     { label: 'Canvas', icon: <SquareDashed size={I} /> },
     ...(room.brand_hub ? [] : [{ label: 'Brand Hub', icon: <Sparkles size={I} /> }]),
@@ -223,6 +224,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
               ? <RoomOverview key={project.id} events={room.events} project={project} preview={preview} onReview={onReview} onOpenBoard={openBoard} />
               : <p className="muted">Aucun projet pour le moment.</p>)}
             {tab === 'documents' && (preview ? <p className="muted small">En vue client, les documents s’affichent dans l’onglet Documents de la fiche client.</p> : <RoomDocuments />)}
+            {tab === 'artefacts' && (preview ? <p className="muted small">En vue client, les artefacts partagés s’affichent dans l’onglet Artefacts de la fiche client.</p> : <ArtifactsView mode="room" />)}
             {tab === 'bibliotheque' && (preview ? <p className="muted small">En vue client, les fichiers partagés s’affichent dans l’onglet Bibliothèque de la fiche client.</p> : <LibraryView mode="room" />)}
             {tab === 'boards' && (boardId
               ? <RoomBoard key={boardId} id={boardId} load={loadBoard} preview={preview} onBack={() => setBoardId(null)} onChanged={onBoardChanged} />
