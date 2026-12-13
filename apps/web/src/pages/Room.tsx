@@ -3,12 +3,13 @@ import {
   NotebookPen, Receipt, Send, Sparkles, SquareDashed, SquareKanban, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, type Board, type Me, type Message, type Room, type RoomProject, type RoomStep } from '../api'
+import { api, type Board, type BrandHub, type Me, type Message, type Room, type RoomProject, type RoomStep } from '../api'
 import { BoardView } from '../components/BoardView'
+import { BrandHubView } from '../components/BrandHubView'
 import { euros } from '../components/Docs'
 import { Pastille } from '../components/PhaseBar'
 
-type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'boards'
+type Tab = 'apercu' | 'contrats' | 'factures' | 'formulaires' | 'boards' | 'brand-hub'
 const I = 16
 
 const KIND: Record<string, string> = {
@@ -109,6 +110,7 @@ function ClientRoom({ onLogout }: { onLogout: () => void }) {
       onReview={(p, k, d, c) => api.review(p, k, d, c).then((r) => { setRoom(r); api.roomMessages().then(setMessages) })}
       onDismissWelcome={() => { api.dismissWelcome(); setRoom({ ...room, welcome: { ...room.welcome, show: false } }) }}
       loadBoard={api.roomBoard}
+      loadHub={api.roomBrandHub}
       onBoardChanged={() => { api.room().then(setRoom); api.roomMessages().then(setMessages) }}
       onLogout={onLogout}
     />
@@ -130,7 +132,7 @@ export function RoomPreview({ studioId, clientId, onExit }: { studioId: string; 
   return (
     <div className="as-client">
       <div className="as-client-pill"><Eye size={13} />Vue client<button onClick={onExit} title="Quitter la vue client"><X size={12} /></button></div>
-      <RoomView room={room} messages={messages} preview loadBoard={(id) => api.board(studioId, id)} />
+      <RoomView room={room} messages={messages} preview loadBoard={(id) => api.board(studioId, id)} loadHub={() => api.brandHub(studioId, clientId)} />
     </div>
   )
 }
@@ -148,10 +150,11 @@ type ViewProps = {
   onDismissWelcome?: () => void
   onLogout?: () => void
   loadBoard: (id: string) => Promise<Board>
+  loadHub: () => Promise<BrandHub>
   onBoardChanged?: () => void
 }
 
-function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome, onLogout, loadBoard, onBoardChanged }: ViewProps) {
+function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome, onLogout, loadBoard, loadHub, onBoardChanged }: ViewProps) {
   const [tab, setTab] = useState<Tab>('apercu')
   const [chatOpen, setChatOpen] = useState(true)
   const [projectId, setProjectId] = useState(room.projects[0]?.id)
@@ -164,6 +167,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
     { id: 'contrats', label: 'Contrats', icon: <FileSignature size={I} />, count: room.contracts.filter((c) => c.status === 'sent').length },
     { id: 'factures', label: 'Factures', icon: <Receipt size={I} />, count: room.invoices.filter((i) => i.status === 'sent').length },
     { id: 'formulaires', label: 'Formulaires', icon: <NotebookPen size={I} />, count: forms.filter((f) => f.status !== 'done').length },
+    ...(room.brand_hub ? [{ id: 'brand-hub' as Tab, label: 'Brand Hub', icon: <Sparkles size={I} />, count: 0 }] : []),
     ...(room.boards.length ? [{ id: 'boards' as Tab, label: 'Boards', icon: <LayoutGrid size={I} />, count: room.boards.filter((b) => !b.chosen_direction).length }] : []),
   ]
   const later = [
@@ -172,7 +176,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
     { label: 'Artefacts', icon: <Box size={I} /> },
     ...(room.boards.length ? [] : [{ label: 'Boards', icon: <LayoutGrid size={I} /> }]),
     { label: 'Canvas', icon: <SquareDashed size={I} /> },
-    { label: 'Brand Hub', icon: <Sparkles size={I} /> },
+    ...(room.brand_hub ? [] : [{ label: 'Brand Hub', icon: <Sparkles size={I} /> }]),
   ]
   const current = nav.find((n) => n.id === tab)!
 
@@ -211,7 +215,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
             <button className={`btn sm ${chatOpen ? '' : 'ghost'}`} onClick={() => setChatOpen(!chatOpen)}><MessageSquare size={13} />Discussion</button>
           </div>
         </header>
-        <div className="page">
+        {tab === 'brand-hub' ? <RoomHub load={loadHub} /> : <div className="page">
           <div className="page-narrow">
             {tab === 'apercu' && (project
               ? <RoomOverview key={project.id} project={project} preview={preview} onReview={onReview} onOpenBoard={openBoard} />
@@ -254,7 +258,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
               }))}
             />}
           </div>
-        </div>
+        </div>}
       </main>
       {chatOpen && <Chat title={`Écrire à ${room.studio.name}`} messages={messages} me="client" onSend={onSend} onClose={() => setChatOpen(false)} />}
       {room.welcome.show && !preview && (
@@ -269,6 +273,14 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
       )}
     </div>
   )
+}
+
+function RoomHub({ load }: { load: () => Promise<BrandHub> }) {
+  const [hub, setHub] = useState<BrandHub | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => { load().then(setHub, (e) => setErr(e.message)) }, [load])
+  if (!hub) return <div className="page"><p className={err ? 'error' : 'muted'}>{err ?? 'Chargement…'}</p></div>
+  return <div className="room-hub"><BrandHubView hub={hub} /></div>
 }
 
 function RoomBoard({ id, load, preview, onBack, onChanged }: { id: string; load: (id: string) => Promise<Board>; preview?: boolean; onBack: () => void; onChanged?: () => void }) {

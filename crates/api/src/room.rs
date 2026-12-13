@@ -82,6 +82,8 @@ struct Room {
     contracts: Vec<RoomContract>,
     invoices: Vec<RoomInvoice>,
     boards: Vec<crate::boards::BoardSummary>,
+    /// Le Brand Hub du client est publié.
+    brand_hub: bool,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -241,7 +243,10 @@ async fn load_room(s: &AppState, studio: Uuid, client: Uuid) -> ApiResult<Room> 
 
     let boards = crate::boards::shared_with(s, studio, client).await?;
 
+    let brand_hub = crate::brandhub::published_for(s, studio, client).await?;
+
     Ok(Room {
+        brand_hub,
         boards,
         welcome: Welcome {
             title: welcome_title.unwrap_or_else(|| format!("Bienvenue, {first_name}")),

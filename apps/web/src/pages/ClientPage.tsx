@@ -5,9 +5,10 @@ import { Pastille } from '../components/PhaseBar'
 import { navigate } from '../router'
 import { Chat } from './Room'
 import { BoardEditor, BoardsList } from './Boards'
+import { BrandHubPage } from './BrandHubEditor'
 import { ContractEditor, Contracts, InvoiceEditor, Invoices } from './Paperwork'
 
-export type ClientTab = 'apercu' | 'contrats' | 'factures' | 'boards'
+export type ClientTab = 'apercu' | 'contrats' | 'factures' | 'boards' | 'brand-hub'
 
 const KIND: Record<string, string> = {
   form: 'Questionnaire', call: 'Appel', proposal: 'Proposition', contract: 'Contrat', invoice: 'Facture',
@@ -35,19 +36,20 @@ export function ClientPage({ studio, client, clients, projects, tab, docId }: { 
         </div>
       </div>
       <div className="client-tabs no-print">
-        {([['apercu', "Vue d'ensemble"], ['contrats', 'Contrats'], ['factures', 'Factures'], ['boards', 'Boards']] as const).map(([k, l]) => (
+        {([['apercu', "Vue d'ensemble"], ['contrats', 'Contrats'], ['factures', 'Factures'], ['boards', 'Boards'], ['brand-hub', 'Brand Hub']] as const).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => navigate(`/clients/${client.id}${k === 'apercu' ? '' : '/' + k}`)}>{l}</button>
         ))}
       </div>
     </>
   )
   if (tab !== 'apercu') {
-    const wide = !!docId
+    const wide = !!docId || tab === 'brand-hub'
     return (
       <div className="page">
         <div className={wide ? '' : 'page-narrow'}>
           {!wide && head}
           {tab === 'contrats' && (docId ? <ContractEditor studio={studio} client={client} id={docId} /> : <Contracts studio={studio} client={client} project={summary} />)}
+          {tab === 'brand-hub' && <BrandHubPage studio={studio} client={client} />}
           {tab === 'boards' && (docId ? <BoardEditor studio={studio} id={docId} clients={clients} clientId={client.id} /> : <BoardsList studio={studio} clients={clients} clientId={client.id} />)}
           {tab === 'factures' && (docId ? <InvoiceEditor studio={studio} client={client} id={docId} /> : <Invoices studio={studio} client={client} project={summary} />)}
         </div>

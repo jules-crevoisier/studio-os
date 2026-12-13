@@ -13,7 +13,7 @@ const INVOICE_STATUS: Record<Invoice['status'], [string, string]> = {
 }
 
 /** Enregistrement automatique, une demi-seconde après la dernière frappe. */
-function useAutosave<T>(value: T | null, save: (v: T) => Promise<unknown>, enabled: boolean) {
+export function useAutosave<T>(value: T | null, save: (v: T) => Promise<unknown>, enabled: boolean) {
   const last = useRef<string | null>(null)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
