@@ -11,7 +11,7 @@ Cadrage complet (inventaire, améliorations, stack, feuille de route) : voir le 
 | `crates/core` | Logique métier partagée (moteur de process, templates). Sans réseau ni base : réutilisable dans l'app desktop. |
 | `crates/api` | API HTTP Rust (Axum + SQLx + PostgreSQL), migrations dans `crates/api/migrations`. |
 | `apps/web` | Front React + TypeScript (Vite). |
-| `apps/desktop` | À venir (phase 7) : coquille Tauri 2 autour de `apps/web`. |
+| `apps/desktop` | App PC Tauri 2 : fenêtre native sur une instance Studio OS (voir plus bas). |
 
 ## Lancer en local
 
@@ -44,6 +44,25 @@ Artefacts : `/artefacts` et l'onglet Artefacts d'un client rangent des prototype
 Canvas : `/canvas` et l'onglet Canvas d'un client offrent une surface libre (post-it, textes, cadres, images de la bibliothèque, pages web et artefacts dans des cadres isolés, flèches entre éléments), avec déplacement, zoom et redimensionnement. Les images d'un board s'importent en grille. L'enregistrement est automatique et versionné (une modification faite ailleurs entre-temps est signalée au lieu d'être écrasée). Un canvas partagé est visible dans l'espace du client, qui peut y épingler des commentaires ; chaque commentaire arrive aussi dans la discussion.
 
 Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`), `FILES_DIR` (défaut `./data/files`), `STRIPE_API_URL` (défaut `https://api.stripe.com`).
+
+## App PC (Windows, macOS, Linux)
+
+`apps/desktop` est une app Tauri 2 qui ouvre votre instance Studio OS dans une
+fenêtre native. Au premier lancement, elle demande l'adresse du serveur
+(https obligatoire, http seulement en local), la garde sur le PC, puis charge
+l'application web : connexion par code, données et espace client restent ceux
+du serveur. Le site chargé n'a accès à aucune commande native ; les liens vers
+d'autres sites s'ouvrent dans le navigateur. Menu « Studio OS » :
+changer de serveur (Ctrl+Maj+K), recharger, ouvrir dans le navigateur.
+
+- Installeur Windows : onglet Actions du dépôt, workflow « App PC », bouton
+  « Run workflow ». Les fichiers `.exe` (NSIS) et `.msi` sont dans l'artefact
+  `studio-os-windows` à la fin du run. Un tag `desktop-v0.1.0` le lance aussi.
+- En local : `cd apps/desktop/src-tauri && npx @tauri-apps/cli@2 build`
+  (sous Linux, il faut `libwebkit2gtk-4.1-dev`).
+- Les installeurs ne sont pas signés : Windows SmartScreen affiche un
+  avertissement au premier lancement (« Informations complémentaires » puis
+  « Exécuter quand même ») tant qu'aucun certificat de signature n'est ajouté.
 
 ## Tests
 
