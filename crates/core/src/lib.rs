@@ -4,5 +4,6 @@
 //! serveur et, plus tard, dans le cache hors ligne de l'app Tauri.
 
 pub mod forms;
+pub mod paperwork;
 pub mod process;
 pub mod templates;

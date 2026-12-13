@@ -23,12 +23,14 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .merge(auth::router())
         .merge(crate::forms::router())
+        .merge(crate::paperwork::router())
         .route("/health", get(|| async { "ok" }))
         .route("/api/templates", get(list_templates))
         .route(
             "/api/studios/{studio}/clients",
             get(list_clients).post(create_client),
         )
+        .route("/api/studios/{studio}/clients/{client}", axum::routing::put(update_client))
         .route(
             "/api/studios/{studio}/projects",
             get(list_projects).post(create_project),
@@ -69,6 +71,7 @@ struct Client {
     email: String,
     locale: String,
     color: String,
+    billing_address: Option<String>,
     created_at: DateTime<Utc>,
 }
 
@@ -127,6 +130,43 @@ async fn create_client(
     .bind(input.color.as_deref().filter(|c| valid_color(c)))
     .fetch_one(&s.db)
     .await?;
+    Ok(Json(row))
+}
+
+#[derive(Deserialize)]
+struct ClientEdit {
+    name: String,
+    company: Option<String>,
+    email: String,
+    color: String,
+    billing_address: Option<String>,
+}
+
+async fn update_client(
+    State(s): State<AppState>,
+    auth: MemberSession,
+    Path((studio, client)): Path<(Uuid, Uuid)>,
+    Json(v): Json<ClientEdit>,
+) -> ApiResult<Json<Client>> {
+    auth.check_studio(studio)?;
+    if v.name.trim().is_empty() || !v.email.contains('@') || !valid_color(&v.color) {
+        return Err(ApiError::BadRequest("nom, e-mail et couleur valides obligatoires".into()));
+    }
+    let opt = |o: &Option<String>| o.as_deref().map(str::trim).filter(|x| !x.is_empty()).map(String::from);
+    let row = sqlx::query_as(
+        "UPDATE clients SET name = $3, company = $4, email = $5, color = $6, billing_address = $7
+         WHERE id = $1 AND studio_id = $2 RETURNING *",
+    )
+    .bind(client)
+    .bind(studio)
+    .bind(v.name.trim())
+    .bind(opt(&v.company))
+    .bind(v.email.trim())
+    .bind(&v.color)
+    .bind(opt(&v.billing_address))
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
     Ok(Json(row))
 }
 

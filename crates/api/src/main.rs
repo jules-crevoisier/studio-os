@@ -7,6 +7,7 @@ mod auth;
 mod error;
 mod forms;
 mod mail;
+mod paperwork;
 mod routes;
 mod steps;
 
