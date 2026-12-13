@@ -32,6 +32,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::library::router())
         .merge(crate::documents::router())
         .merge(crate::stripe::router())
+        .merge(crate::processes::router())
         .route("/health", get(|| async { "ok" }))
         .route("/api/templates", get(list_templates))
         .route(
@@ -286,11 +287,7 @@ async fn create_project(
     Json(input): Json<NewProject>,
 ) -> ApiResult<Json<ProjectDetail>> {
     auth.check_studio(studio)?;
-    let template = templates::builtin()
-        .into_iter()
-        .find(|(id, _)| *id == input.template)
-        .map(|(_, t)| t)
-        .ok_or_else(|| ApiError::BadRequest(format!("template inconnu : {}", input.template)))?;
+    let template = crate::processes::resolve(&s, studio, &input.template).await?;
     template
         .validate()
         .map_err(|e| ApiError::BadRequest(e.to_string()))?;
@@ -316,8 +313,8 @@ async fn create_project(
 
     let id = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO projects (id, studio_id, client_id, name, process, start_date, end_date)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO projects (id, studio_id, client_id, name, process, start_date, end_date, template_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(id)
     .bind(studio)
@@ -326,6 +323,7 @@ async fn create_project(
     .bind(serde_json::to_value(&template)?)
     .bind(input.start_date)
     .bind(input.end_date)
+    .bind(&input.template)
     .execute(&mut *tx)
     .await?;
 

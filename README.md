@@ -57,3 +57,5 @@ Un template = des étapes (Découverte, Stratégie, Design, Livraison) contenant
 - `manual` : débloqué à la main.
 
 Le template est copié dans le projet au lancement, donc modifier un template ne casse pas les projets en cours.
+
+Édition : deux modèles sont fournis (Identité de marque, Site web), en lecture seule. Depuis `/process`, le studio les duplique ou part de zéro, puis renomme et réordonne les phases, ajoute des étapes client ou des tâches, choisit leur type, le questionnaire lié et leur déclencheur (après d'autres étapes, N jours après, ou à la main). Le serveur refuse un process incohérent (cycle, phase en double, délai de plus d'un an…). Un process peut être choisi par défaut pour les nouveaux projets.

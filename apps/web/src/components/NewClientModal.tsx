@@ -14,7 +14,7 @@ export function NewClientModal({ studio, onClose, onCreated }: { studio: Studio;
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    api.templates().then((t) => {
+    api.templates(studio.id).then((t) => {
       setTemplates(t)
       setP((p) => ({ ...p, template: t[0]?.id ?? '' }))
     })
