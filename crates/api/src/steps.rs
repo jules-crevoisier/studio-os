@@ -59,6 +59,9 @@ pub async fn delay_ticker(state: AppState) {
         if let Err(e) = tick(&state).await {
             tracing::warn!(error = %e, "échec du passage des délais");
         }
+        if let Err(e) = crate::finance::reminders_tick(&state).await {
+            tracing::warn!(error = %e, "échec du passage des relances");
+        }
     }
 }
 

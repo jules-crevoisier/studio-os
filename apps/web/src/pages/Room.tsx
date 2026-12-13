@@ -245,8 +245,8 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
                 const late = i.status === 'sent' && new Date(i.due_date) < new Date(new Date().toDateString())
                 return {
                   key: i.id, href: `/i/${i.token}`, title: `Facture ${i.number ?? ''}`,
-                  sub: `${euros(i.total)} · échéance le ${new Date(i.due_date).toLocaleDateString('fr-FR')}`,
-                  badge: i.status === 'paid' ? ['Payée', 'green'] : late ? ['En retard', 'red'] : i.status === 'sent' ? ['À régler', 'blue'] : ['Annulée', ''],
+                  sub: `${euros(i.total)}${i.status === 'sent' && i.paid > 0 ? ` · reste ${euros(i.total - i.paid)}` : ''} · échéance le ${new Date(i.due_date).toLocaleDateString('fr-FR')}`,
+                  badge: i.status === 'paid' ? ['Payée', 'green'] : late ? ['En retard', 'red'] : i.status === 'sent' && i.paid > 0 ? ['Partiellement payée', 'amber'] : i.status === 'sent' ? ['À régler', 'blue'] : ['Annulée', ''],
                 }
               })}
             />}

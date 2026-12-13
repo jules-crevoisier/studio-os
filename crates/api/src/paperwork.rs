@@ -412,6 +412,8 @@ struct InvoiceRow {
     sent_at: Option<DateTime<Utc>>,
     paid_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
+    /// Somme des encaissements (centimes).
+    paid: i64,
 }
 
 #[derive(Serialize)]
@@ -432,7 +434,8 @@ impl From<InvoiceRow> for Invoice {
 }
 
 const INVOICE_COLS: &str = "id, client_id, project_id, number, issue_date, due_date, currency, lines, vat_rate, notes,
-    payment_link, status, token, sent_at, paid_at, created_at";
+    payment_link, status, token, sent_at, paid_at, created_at,
+    COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id = invoices.id), 0)::BIGINT AS paid";
 
 async fn load_invoice(s: &AppState, studio: Uuid, id: Uuid) -> ApiResult<Invoice> {
     let row: InvoiceRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -609,6 +612,17 @@ async fn mark_paid(State(s): State<AppState>, auth: MemberSession, Path((studio,
         load_invoice(&s, studio, id).await?;
         return Err(ApiError::Conflict("seule une facture envoyée peut être marquée payée".into()));
     };
+    // Le reste dû devient un encaissement daté d'aujourd'hui (suivi des recettes).
+    sqlx::query(
+        "INSERT INTO invoice_payments (id, invoice_id, amount, paid_on)
+         SELECT $2, i.id, i.total - COALESCE((SELECT SUM(amount) FROM invoice_payments WHERE invoice_id = i.id), 0), CURRENT_DATE
+         FROM invoices i WHERE i.id = $1
+           AND i.total > COALESCE((SELECT SUM(amount) FROM invoice_payments WHERE invoice_id = i.id), 0)",
+    )
+    .bind(id)
+    .bind(Uuid::new_v4())
+    .execute(&mut *tx)
+    .await?;
     // Le paiement termine l'étape « facture » ouverte du projet lié.
     if let Some(project) = project {
         crate::steps::complete_first_of_kind(&mut tx, project, studio_core::process::StepKind::Invoice).await?;

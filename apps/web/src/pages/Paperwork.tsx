@@ -2,6 +2,7 @@ import { ArrowLeft, FileSignature, Plus, Printer, Receipt, Trash2 } from 'lucide
 import { useEffect, useRef, useState } from 'react'
 import { api, type Client, type Contract, type Invoice, type ProjectSummary, type StudioSettings, type Studio } from '../api'
 import { ContractPage, InvoicePage, euros, frDate } from '../components/Docs'
+import { PaymentsPanel } from './Finance'
 import { EmptyState } from '../components/EmptyState'
 import { navigate } from '../router'
 
@@ -139,8 +140,8 @@ export function Invoices({ studio, client, project }: { studio: Studio; client: 
   if (!list) return null
   if (!list.length)
     return <EmptyState icon={<Receipt size={14} />} kicker="Factures" title="Facturez sans quitter le projet" text="Numérotation continue, mentions légales et TVA calculées pour vous. Le client reçoit un lien vers sa facture." action={<button className="btn primary" onClick={create}><Plus size={14} />Nouvelle facture</button>} />
-  const open = list.filter((i) => i.status === 'sent').reduce((a, i) => a + i.totals.total, 0)
-  const paid = list.filter((i) => i.status === 'paid').reduce((a, i) => a + i.totals.total, 0)
+  const open = list.filter((i) => i.status === 'sent').reduce((a, i) => a + i.totals.total - i.paid, 0)
+  const paid = list.filter((i) => i.status !== 'draft').reduce((a, i) => a + i.paid, 0)
   return (
     <>
       <div className="row" style={{ alignItems: 'center', marginBottom: 12 }}>
@@ -151,7 +152,7 @@ export function Invoices({ studio, client, project }: { studio: Studio; client: 
       {err && <p className="error">{err}</p>}
       <div className="card list-rows">
         {list.map((i) => {
-          const [label, cls] = i.overdue ? ['En retard', 'red'] : INVOICE_STATUS[i.status]
+          const [label, cls] = i.overdue ? ['En retard', 'red'] : i.status === 'sent' && i.paid > 0 ? ['Partiellement payée', 'amber'] : INVOICE_STATUS[i.status]
           return (
             <button key={i.id} className="list-row" onClick={() => navigate(`/clients/${client.id}/factures/${i.id}`)}>
               <Receipt size={15} className="muted" />
@@ -186,7 +187,7 @@ export function InvoiceEditor({ studio, client, id }: { studio: Studio; client: 
       lines: draft.lines.map((l, j) => (j !== i ? l : { ...l, [k]: k === 'description' ? v : Math.round((parseFloat(v.replace(',', '.')) || 0) * 100) })),
     })
   const act = (p: Promise<Invoice>) => { setErr(null); p.then(setInv, (e) => setErr(e.message)) }
-  const status = inv.overdue ? ['En retard', 'red'] : INVOICE_STATUS[inv.status]
+  const status = inv.overdue ? ['En retard', 'red'] : inv.status === 'sent' && inv.paid > 0 ? ['Partiellement payée', 'amber'] : INVOICE_STATUS[inv.status]
 
   return (
     <>
@@ -234,7 +235,10 @@ export function InvoiceEditor({ studio, client, id }: { studio: Studio; client: 
               <p className="faint small">À la publication, la facture reçoit le numéro suivant et ne peut plus être modifiée.</p>
             </>
           ) : (
-            <div className="card sec-edit"><p className="muted small">Facture {inv.number}, {inv.status === 'paid' ? 'payée' : 'envoyée'}. Total {euros(inv.totals.total)}.</p></div>
+            <>
+              <div className="card sec-edit"><p className="muted small">Facture {inv.number}, {inv.status === 'paid' ? 'payée' : 'envoyée'}. Total {euros(inv.totals.total)}.</p></div>
+              <PaymentsPanel key={`${inv.status}-${inv.paid}`} studioId={studio.id} invoice={inv} onChange={() => api.invoice(studio.id, id).then(setInv)} />
+            </>
           )}
         </div>
         <div className="editor-preview"><InvoicePage inv={{ ...inv, ...draft }} studio={settings} clientName={client.name} clientAddress={client.billing_address} /></div>
