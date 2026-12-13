@@ -14,6 +14,7 @@ mod paperwork;
 mod room;
 mod routes;
 mod steps;
+mod work;
 
 #[derive(Clone)]
 pub struct AppState {

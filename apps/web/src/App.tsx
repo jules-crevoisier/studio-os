@@ -15,6 +15,8 @@ import { ProcessDetail, ProcessList } from './pages/ProcessPage'
 import { Soon } from './pages/Soon'
 import { RoomPreview } from './pages/Room'
 import { BoardEditor, BoardsList } from './pages/Boards'
+import { AgendaPage } from './pages/Agenda'
+import { TasksPage } from './pages/Tasks'
 import { navigate, usePath } from './router'
 
 type NavDef = { path: string; label: string; icon: ReactNode }
@@ -58,7 +60,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   useEffect(reload, [reload])
 
   const asClient = path.match(/^\/clients\/([0-9a-f-]{36})\/vue-client$/)
-  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|boards|brand-hub)(?:\/([0-9a-f-]{36}))?)?$/)
+  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|boards|brand-hub|taches)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
   const boardMatch = path.match(/^\/boards\/([0-9a-f-]{36})$/)
   const all = [...NAV, ...WORK]
@@ -74,8 +76,10 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   let page: ReactNode
   const activeClient = clientMatch ? clients.find((c) => c.id === clientMatch[1]) : undefined
-  if (clientMatch) page = activeClient ? <ClientPage key={clientMatch[1]} studio={studio} client={activeClient} clients={clients} projects={projects} tab={(clientMatch[2] as ClientTab) ?? 'apercu'} docId={clientMatch[3]} /> : <div className="page muted">Chargement…</div>
+  if (clientMatch) page = activeClient ? <ClientPage key={clientMatch[1]} me={me} studio={studio} client={activeClient} clients={clients} projects={projects} tab={(clientMatch[2] as ClientTab) ?? 'apercu'} docId={clientMatch[3]} /> : <div className="page muted">Chargement…</div>
   else if (path === '/reglages') page = <SettingsPage studio={studio} />
+  else if (path === '/agenda') page = <div className="page wide"><AgendaPage studioId={studio.id} clients={clients} projects={projects} /></div>
+  else if (path === '/taches') page = <div className="page"><div className="page-narrow"><TasksPage me={me} studioId={studio.id} clients={clients} openTask={new URLSearchParams(location.search).get('t') ?? undefined} /></div></div>
   else if (boardMatch) page = <div className="page"><BoardEditor studio={studio} id={boardMatch[1]} clients={clients} /></div>
   else if (path === '/boards') page = <div className="page"><div className="page-narrow"><BoardsList studio={studio} clients={clients} /></div></div>
   else if (processMatch) page = <ProcessDetail id={processMatch[1]} />

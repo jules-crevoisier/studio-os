@@ -127,6 +127,7 @@ export interface Room {
   contracts: { id: string; title: string; status: Contract['status']; version: number; token: string; client_signed_at: string | null }[]
   boards: BoardSummary[]
   brand_hub: boolean
+  events: CalEvent[]
   invoices: { id: string; number: string | null; due_date: string; total: number; currency: string; status: Invoice['status']; token: string }[]
 }
 export interface Swatch { hex: string; name: string }
@@ -163,6 +164,20 @@ export interface BrandHub {
   brand_name: string; doc: HubDoc; status: 'draft' | 'published'; token: string; has_password: boolean
   published_at: string | null; updated_at: string; ai_brief: string
 }
+export interface Member { id: string; name: string; email: string; role: string }
+export type TaskStatus = 'todo' | 'doing' | 'done'
+export interface Task {
+  id: string; client_id: string | null; project_id: string | null; parent_id: string | null; title: string; notes: string
+  status: TaskStatus; due_date: string | null; assignee_id: string | null; position: number; done_at: string | null; created_at: string
+}
+export interface ProcessTask { project_id: string; project_name: string; client_id: string; step_key: string; title: string; stage: string; status: StepStatus }
+export type TaskInput = Pick<Task, 'title' | 'notes' | 'status' | 'due_date' | 'client_id' | 'project_id' | 'parent_id' | 'assignee_id'> & { position?: number }
+export interface CalEvent {
+  id: string; client_id: string | null; project_id: string | null; title: string; kind: 'call' | 'deadline' | 'milestone' | 'other'
+  starts_at: string; ends_at: string; all_day: boolean; location: string | null; notes: string
+}
+export type EventInput = Omit<CalEvent, 'id'>
+export interface Marker { kind: 'task' | 'invoice' | 'project_end'; title: string; date: string; client_id: string | null; target: string }
 export interface Message { id: string; author_kind: 'member' | 'client'; author_name: string; body: string; created_at: string }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -254,6 +269,17 @@ export const api = {
   roomBrandHub: () => call<BrandHub>('/api/room/brand-hub'),
   publicBrandHub: (token: string, password?: string) =>
     call<BrandHub>(`/api/public/brand/${token}`, { headers: password ? { 'x-brand-password': password } : {} }),
+  // Tâches et agenda
+  members: (s: string) => call<Member[]>(`/api/studios/${s}/members`),
+  tasks: (s: string, client?: string) => call<{ tasks: Task[]; process: ProcessTask[] }>(`/api/studios/${s}/tasks${client ? `?client=${client}` : ''}`),
+  createTask: (s: string, v: Partial<TaskInput> & { title: string }) => post<Task>(`/api/studios/${s}/tasks`, v),
+  updateTask: (s: string, id: string, v: TaskInput) => call<Task>(`/api/studios/${s}/tasks/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteTask: (s: string, id: string) => call(`/api/studios/${s}/tasks/${id}`, { method: 'DELETE' }),
+  agenda: (s: string, from: string, to: string) => call<{ events: CalEvent[]; markers: Marker[] }>(`/api/studios/${s}/agenda?from=${from}&to=${to}`),
+  createEvent: (s: string, v: EventInput) => post<CalEvent>(`/api/studios/${s}/events`, v),
+  updateEvent: (s: string, id: string, v: EventInput) => call<CalEvent>(`/api/studios/${s}/events/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteEvent: (s: string, id: string) => call(`/api/studios/${s}/events/${id}`, { method: 'DELETE' }),
+  icalLink: (s: string) => call<{ path: string }>(`/api/studios/${s}/ical`),
   setStep: (s: string, p: string, key: string, status: StepStatus) =>
     post<ProjectDetail>(`/api/studios/${s}/projects/${p}/steps/${key}/status`, { status }),
 }

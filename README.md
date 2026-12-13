@@ -29,6 +29,8 @@ Moodboards : « Générer depuis le quiz » (page Boards ou onglet Boards d'un c
 
 Brand Hub : onglet Brand Hub de la fiche client. Le premier jet reprend la direction choisie sur le moodboard, le profil du quiz et les images aimées. Une fois publié, il apparaît dans l'espace client et sur `/b/<lien>` (mot de passe facultatif), avec variables CSS, palette JSON et une fiche Markdown pour les IA.
 
+Tâches et agenda : `/taches` regroupe les tâches du studio (liste ou colonnes, sous-tâches, échéances, assignation) et les étapes de process à faire côté studio. `/agenda` affiche semaine, mois et timeline des projets ; les échéances de tâches, de factures et de projets s'y ajoutent seules. « Lien iCal » donne un flux à ajouter dans Google Agenda, Apple Calendrier ou Outlook. Le prochain rendez-vous d'un client apparaît dans son espace.
+
 Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif).
 
 ## Tests

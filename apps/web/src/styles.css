@@ -540,3 +540,94 @@ a.list-row { color: inherit; text-decoration: none; }
 .hub-preview { flex: 1; overflow: auto; border-radius: 14px; border: 1px solid var(--line); }
 .hub-preview.mobile { width: 390px; margin: 0 auto; }
 .hub-preview .hub-nav { height: auto; position: static; }
+
+/* ---------- Tâches ---------- */
+.tasks-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tasks-bar .grow { flex: 1; }
+.task-add { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; margin-bottom: 14px; }
+.task-add input { flex: 1; background: transparent; border: 0; outline: none; color: var(--text); font: inherit; }
+.task-add input::placeholder { color: var(--text-3); }
+.task-table { overflow: hidden; }
+.task-head, .task-row { display: grid; grid-template-columns: 26px 1fr 170px 90px 120px; align-items: center; gap: 10px; padding: 0 14px; }
+.task-head { height: 34px; color: var(--text-3); font-size: 12px; border-bottom: 1px solid var(--line); }
+.task-row { min-height: 40px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.task-row:last-child { border-bottom: 0; }
+.task-row:hover { background: #1a1a1a; }
+.task-row.sub { padding-left: 38px; min-height: 34px; font-size: 13px; }
+.task-row.done .t { color: var(--text-3); text-decoration: line-through; }
+.task-row .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-row .due { font-size: 13px; color: var(--text-2); }
+.task-row .due.late, .kanban-meta .late { color: var(--red); }
+.task-client { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); background: none; border: 0; padding: 0; cursor: pointer; }
+.task-group { height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 12px; color: var(--text-3); border-bottom: 1px solid var(--line); }
+.kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
+.kanban-col { background: #ffffff05; border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 200px; }
+.kanban-col.droppable { border-style: dashed; }
+.kanban-head { display: flex; justify-content: space-between; padding: 2px 4px; font-size: 13px; font-weight: 500; }
+.kanban-card { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; cursor: grab; font-size: 13px; }
+.kanban-card:hover { background: #1c1c1c; }
+.kanban-meta { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; }
+.kanban-meta span { display: inline-flex; align-items: center; gap: 3px; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; z-index: 25; background: var(--surface); border-left: 1px solid var(--line); padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; overflow: auto; box-shadow: -20px 0 40px #0008; }
+.drawer header { display: flex; align-items: center; gap: 4px; }
+.drawer header .grow { flex: 1; }
+.drawer-title { background: transparent; border: 0; outline: none; color: var(--text); font: inherit; font-size: 20px; letter-spacing: -0.02em; resize: none; }
+.drawer-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.drawer-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-3); }
+
+/* ---------- Agenda ---------- */
+.page.wide { padding: 20px 24px 40px; }
+.agenda { display: flex; flex-direction: column; gap: 12px; }
+.agenda-bar { display: flex; align-items: center; gap: 8px; }
+.agenda-bar .grow { flex: 1; }
+.agenda-label { font-weight: 500; margin-left: 4px; }
+.agenda-label::first-letter { text-transform: uppercase; }
+.week { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.week-head, .week-allday, .week-body { display: grid; grid-template-columns: 52px repeat(7, 1fr); }
+.week-head > div { padding: 8px 10px; border-left: 1px solid var(--line); display: flex; gap: 6px; align-items: baseline; }
+.week-head small { color: var(--text-3); text-transform: capitalize; }
+.week-head strong { font-weight: 500; }
+.week-head .today strong { background: var(--red); color: #fff; border-radius: 99px; padding: 0 7px; }
+.week-allday { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 34px; }
+.week-allday > span { display: grid; place-items: center; font-size: 11px; }
+.week-allday > div { border-left: 1px solid var(--line); padding: 3px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.week-body { max-height: calc(100vh - 260px); overflow: auto; padding-top: 8px; }
+.hours span { display: block; font-size: 11px; color: var(--text-3); text-align: right; padding: 0 8px; transform: translateY(-6px); }
+.day-col { position: relative; border-left: 1px solid var(--line); }
+.slot { border-top: 1px solid #ffffff08; cursor: pointer; }
+.slot:hover { background: #ffffff06; }
+.ev { position: absolute; left: 3px; right: 3px; border-radius: 7px; border: 0; border-left: 3px solid #888; background: #262626; color: var(--text); text-align: left; padding: 3px 7px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; font: inherit; }
+.ev strong { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev small { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev.deadline { background: #3a1f22; } .ev.milestone { background: #1d2b3d; }
+.now-line { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); z-index: 2; }
+.now-line::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.chip-ev { display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 6px; border-radius: 6px; border: 0; background: #262626; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; min-width: 0; }
+.chip-ev i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.chip-ev small { color: var(--text-2); font-size: 10px; }
+.chip-ev.marker { background: transparent; border: 1px dashed var(--line-strong); color: var(--text-2); }
+.chip-ev.marker.invoice { border-color: #ffae0055; color: var(--amber); }
+.chip-ev.marker.project_end { border-color: #00ca5055; color: var(--green); }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.month-dow { padding: 6px 8px; font-size: 12px; color: var(--text-3); border-bottom: 1px solid var(--line); }
+.month-cell { min-height: 104px; padding: 4px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0; }
+.month-cell:nth-child(7n + 1) { border-left: 0; }
+.month-cell:hover { background: #1b1b1b; }
+.month-cell.out { opacity: 0.4; }
+.month-cell .num { width: auto; height: auto; display: block; background: none; font-weight: 400; font-size: 12px; padding: 2px 4px; color: var(--text-2); align-self: flex-start; }
+.month-cell.today .num { color: #fff; background: var(--red); border-radius: 99px; align-self: flex-start; padding: 0 6px; }
+.timeline { padding: 8px 0; overflow: hidden; }
+.tl-months, .tl-row { display: grid; grid-template-columns: 200px 1fr; }
+.tl-months > div { position: relative; height: 24px; border-bottom: 1px solid var(--line); }
+.tl-months > div span { position: absolute; font-size: 11px; color: var(--text-3); padding-left: 4px; border-left: 1px solid var(--line); height: 100%; }
+.tl-row { min-height: 48px; border-bottom: 1px solid var(--line); }
+.tl-row:last-child { border-bottom: 0; }
+.tl-name { display: flex; align-items: center; gap: 8px; padding: 0 14px; background: none; border: 0; cursor: pointer; text-align: left; color: var(--text); font: inherit; }
+.tl-name span { display: flex; flex-direction: column; font-size: 13px; }
+.tl-name small { color: var(--text-3); font-size: 12px; }
+.tl-track { position: relative; }
+.tl-now { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--red); z-index: 1; }
+.tl-bar { position: absolute; top: 12px; height: 24px; display: flex; gap: 2px; }
+.tl-bar span { position: relative; height: 100%; background: #ffffff14; border-radius: 5px; overflow: hidden; min-width: 0; }
+.tl-bar b { position: absolute; inset: 0 auto 0 0; opacity: 0.85; }
+.tl-bar em { position: relative; font-style: normal; font-size: 11px; padding: 0 6px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

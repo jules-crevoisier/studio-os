@@ -1,14 +1,15 @@
 import { Check, Copy, Lock, MessageSquare } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, type Message, type RoomReview, type Client, type ProjectDetail, type ProjectForm, type ProjectSummary, type Step, type StepStatus, type Studio } from '../api'
+import { api, type Me, type Message, type RoomReview, type Client, type ProjectDetail, type ProjectForm, type ProjectSummary, type Step, type StepStatus, type Studio } from '../api'
 import { Pastille } from '../components/PhaseBar'
 import { navigate } from '../router'
 import { Chat } from './Room'
 import { BoardEditor, BoardsList } from './Boards'
 import { BrandHubPage } from './BrandHubEditor'
+import { TasksPage } from './Tasks'
 import { ContractEditor, Contracts, InvoiceEditor, Invoices } from './Paperwork'
 
-export type ClientTab = 'apercu' | 'contrats' | 'factures' | 'boards' | 'brand-hub'
+export type ClientTab = 'apercu' | 'taches' | 'contrats' | 'factures' | 'boards' | 'brand-hub'
 
 const KIND: Record<string, string> = {
   form: 'Questionnaire', call: 'Appel', proposal: 'Proposition', contract: 'Contrat', invoice: 'Facture',
@@ -24,7 +25,7 @@ function turn(s: Step): { label: string; cls: string } {
   return { label: s.status === 'in_progress' ? 'En cours' : 'À vous', cls: 'amber' }
 }
 
-export function ClientPage({ studio, client, clients, projects, tab, docId }: { studio: Studio; client: Client; clients: Client[]; projects: ProjectSummary[]; tab: ClientTab; docId?: string }) {
+export function ClientPage({ me, studio, client, clients, projects, tab, docId }: { me: Me; studio: Studio; client: Client; clients: Client[]; projects: ProjectSummary[]; tab: ClientTab; docId?: string }) {
   const summary = projects.find((p) => p.client_id === client.id)
   const head = (
     <>
@@ -36,7 +37,7 @@ export function ClientPage({ studio, client, clients, projects, tab, docId }: { 
         </div>
       </div>
       <div className="client-tabs no-print">
-        {([['apercu', "Vue d'ensemble"], ['contrats', 'Contrats'], ['factures', 'Factures'], ['boards', 'Boards'], ['brand-hub', 'Brand Hub']] as const).map(([k, l]) => (
+        {([['apercu', "Vue d'ensemble"], ['taches', 'Tâches'], ['contrats', 'Contrats'], ['factures', 'Factures'], ['boards', 'Boards'], ['brand-hub', 'Brand Hub']] as const).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => navigate(`/clients/${client.id}${k === 'apercu' ? '' : '/' + k}`)}>{l}</button>
         ))}
       </div>
@@ -49,6 +50,7 @@ export function ClientPage({ studio, client, clients, projects, tab, docId }: { 
         <div className={wide ? '' : 'page-narrow'}>
           {!wide && head}
           {tab === 'contrats' && (docId ? <ContractEditor studio={studio} client={client} id={docId} /> : <Contracts studio={studio} client={client} project={summary} />)}
+          {tab === 'taches' && <TasksPage me={me} studioId={studio.id} clients={clients} clientId={client.id} />}
           {tab === 'brand-hub' && <BrandHubPage studio={studio} client={client} />}
           {tab === 'boards' && (docId ? <BoardEditor studio={studio} id={docId} clients={clients} clientId={client.id} /> : <BoardsList studio={studio} clients={clients} clientId={client.id} />)}
           {tab === 'factures' && (docId ? <InvoiceEditor studio={studio} client={client} id={docId} /> : <Invoices studio={studio} client={client} project={summary} />)}
