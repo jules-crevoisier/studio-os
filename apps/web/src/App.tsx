@@ -14,6 +14,7 @@ import { Login } from './pages/Login'
 import { ProcessDetail, ProcessList } from './pages/ProcessPage'
 import { Soon } from './pages/Soon'
 import { ArtifactsPage } from './pages/Artifacts'
+import { CanvasList } from './pages/Canvas'
 import { FinancePage } from './pages/Finance'
 import { DocumentEditor, DocumentsList } from './pages/Documents'
 import { LibraryView } from './pages/Library'
@@ -64,7 +65,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   useEffect(reload, [reload])
 
   const asClient = path.match(/^\/clients\/([0-9a-f-]{36})\/vue-client$/)
-  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|documents|bibliotheque|artefacts|boards|brand-hub|taches)(?:\/([0-9a-f-]{36}))?)?$/)
+  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|documents|bibliotheque|artefacts|canvas|boards|brand-hub|taches)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
   const boardMatch = path.match(/^\/boards\/([0-9a-f-]{36})$/)
   const docMatch = path.match(/^\/documents\/([0-9a-f-]{36})$/)
@@ -88,6 +89,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   else if (path === '/taches') page = <div className="page"><div className="page-narrow"><TasksPage me={me} studioId={studio.id} clients={clients} openTask={new URLSearchParams(location.search).get('t') ?? undefined} /></div></div>
   else if (docMatch) page = <div className="page"><DocumentEditor studioId={studio.id} id={docMatch[1]} clients={clients} /></div>
   else if (path === '/documents') page = <div className="page"><div className="page-narrow"><DocumentsList studioId={studio.id} /></div></div>
+  else if (path === '/canvas') page = <div className="page wide"><div className="page-narrow" style={{ maxWidth: 'none' }}><CanvasList mode="studio" studioId={studio.id} clients={clients} /></div></div>
   else if (path === '/artefacts') page = <div className="page"><div className="page-narrow" style={{ maxWidth: 1100 }}><ArtifactsPage studioId={studio.id} clients={clients} /></div></div>
   else if (path === '/bibliotheque') page = <div className="page"><div className="page-narrow"><LibraryView mode="studio" studioId={studio.id} clients={clients} /></div></div>
   else if (financeMatch) page = <div className="page"><div className="page-narrow"><FinancePage studioId={studio.id} clients={clients} tab={(financeMatch[1] as 'abonnements' | 'relances') ?? 'clients'} /></div></div>

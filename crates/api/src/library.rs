@@ -431,7 +431,10 @@ async fn client_can_read(s: &AppState, session: &Session, id: Uuid) -> ApiResult
     let (ok,): (bool,) = sqlx::query_as(
         "SELECT EXISTS (SELECT 1 FROM files WHERE id = $1 AND studio_id = $2 AND client_id = $3 AND shared)
              OR EXISTS (SELECT 1 FROM document_versions v JOIN documents d ON d.id = v.document_id
-                        WHERE v.file_id = $1 AND d.studio_id = $2 AND d.client_id = $3)",
+                        WHERE v.file_id = $1 AND d.studio_id = $2 AND d.client_id = $3)
+             OR EXISTS (SELECT 1 FROM canvases k, jsonb_array_elements(k.doc->'items') it
+                        WHERE k.studio_id = $2 AND k.client_id = $3 AND k.shared
+                          AND it->>'src' = '/api/files/' || $1::text || '/raw')",
     )
     .bind(id)
     .bind(session.studio_id)

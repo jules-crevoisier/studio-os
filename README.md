@@ -41,6 +41,8 @@ Paiement par carte (Stripe) : dans Réglages, le studio colle sa clé secrète S
 
 Artefacts : `/artefacts` et l'onglet Artefacts d'un client rangent des prototypes (page `.html` ou archive `.zip` avec `index.html`, 200 Mo décompressés au plus) et des liens (Figma intégré). Le contenu est servi sous `/api/a/{id}/{jeton}/…` avec une CSP `sandbox` : il tourne dans une origine opaque, sans accès aux cookies de l'app. L'adresse à jeton sert aussi de lien de partage et peut être renouvelée. Remplacer le contenu garde l'adresse ; un artefact client n'est visible dans son espace qu'une fois partagé.
 
+Canvas : `/canvas` et l'onglet Canvas d'un client offrent une surface libre (post-it, textes, cadres, images de la bibliothèque, pages web et artefacts dans des cadres isolés, flèches entre éléments), avec déplacement, zoom et redimensionnement. Les images d'un board s'importent en grille. L'enregistrement est automatique et versionné (une modification faite ailleurs entre-temps est signalée au lieu d'être écrasée). Un canvas partagé est visible dans l'espace du client, qui peut y épingler des commentaires ; chaque commentaire arrive aussi dans la discussion.
+
 Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`, `OPENVERSE_TOKEN` (facultatif), `APP_URL` (défaut `http://localhost:5173`), `FILES_DIR` (défaut `./data/files`), `STRIPE_API_URL` (défaut `https://api.stripe.com`).
 
 ## Tests

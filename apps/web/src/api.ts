@@ -205,6 +205,17 @@ export interface Artifact {
   id: string; client_id: string | null; title: string; kind: 'html' | 'bundle' | 'link'; url: string | null; entry: string | null
   files: number; size: number; shared: boolean; created_at: string; updated_at: string; view_url: string; figma: boolean
 }
+export type CanvasItemType = 'note' | 'text' | 'frame' | 'image' | 'link' | 'artifact' | 'arrow'
+export interface CanvasItem {
+  id: string; type: CanvasItemType; x: number; y: number; w: number; h: number
+  text?: string; color?: string; src?: string; url?: string; artifact_id?: string; from?: string; to?: string
+}
+export interface CanvasComment { id: string; x: number; y: number; author_kind: 'member' | 'client'; author_name: string; body: string; resolved: boolean; created_at: string }
+export interface CanvasSummary { id: string; client_id: string | null; title: string; shared: boolean; items: number; updated_at: string }
+export interface CanvasFull {
+  id: string; client_id: string | null; title: string; doc: { items: CanvasItem[] }; version: number; shared: boolean; updated_at: string
+  comments: CanvasComment[]; artifacts: Record<string, { title: string; kind: string; view_url: string }>
+}
 export interface ReminderSettings { enabled: boolean; texts: { before: string; due: string; after: string } }
 export type Cycle = 'monthly' | 'quarterly' | 'yearly'
 export interface SubscriptionInput { name: string; amount: number; currency: string; cycle: Cycle; anchor_date: string; category: string; url: string | null; active: boolean }
@@ -314,6 +325,18 @@ export const api = {
   updateArtifact: (s: string, id: string, v: { title?: string; shared?: boolean; client_id?: string | null; url?: string; new_link?: boolean }) => call<Artifact>(`/api/studios/${s}/artifacts/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
   deleteArtifact: (s: string, id: string) => call<void>(`/api/studios/${s}/artifacts/${id}`, { method: 'DELETE' }),
   roomArtifacts: () => call<Artifact[]>('/api/room/artifacts'),
+  canvases: (s: string, client?: string, all?: boolean) => call<CanvasSummary[]>(`/api/studios/${s}/canvases?${new URLSearchParams(Object.entries({ client, all: all ? 'true' : undefined }).filter(([, v]) => v) as [string, string][])}`),
+  canvas: (s: string, id: string) => call<CanvasFull>(`/api/studios/${s}/canvases/${id}`),
+  createCanvas: (s: string, v: { title: string; client_id?: string }) => post<CanvasFull>(`/api/studios/${s}/canvases`, v),
+  updateCanvas: (s: string, id: string, v: { title?: string; shared?: boolean; client_id?: string | null }) => call<CanvasFull>(`/api/studios/${s}/canvases/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteCanvas: (s: string, id: string) => call<void>(`/api/studios/${s}/canvases/${id}`, { method: 'DELETE' }),
+  saveCanvasDoc: (s: string, id: string, doc: { items: CanvasItem[] }, version: number) => call<{ version: number; updated_at: string }>(`/api/studios/${s}/canvases/${id}/doc`, { method: 'PUT', body: JSON.stringify({ doc, version }) }),
+  importBoard: (s: string, id: string, board_id: string, version: number) => post<CanvasFull>(`/api/studios/${s}/canvases/${id}/import-board`, { board_id, version }),
+  canvasComment: (s: string, id: string, v: { x: number; y: number; body: string }) => post<CanvasComment>(`/api/studios/${s}/canvases/${id}/comments`, v),
+  resolveCanvasComment: (s: string, id: string, cid: string, resolved: boolean) => call<void>(`/api/studios/${s}/canvases/${id}/comments/${cid}`, { method: 'PUT', body: JSON.stringify({ resolved }) }),
+  roomCanvases: () => call<CanvasSummary[]>('/api/room/canvases'),
+  roomCanvas: (id: string) => call<CanvasFull>(`/api/room/canvases/${id}`),
+  roomCanvasComment: (id: string, v: { x: number; y: number; body: string }) => post<CanvasComment>(`/api/room/canvases/${id}/comments`, v),
   roomUpload: (file: File) => upload<LibFile>(`/api/room/library/files?name=${encodeURIComponent(file.name)}`, file),
   documents: (s: string, client?: string) => call<DocSummary[]>(`/api/studios/${s}/documents${client ? `?client=${client}` : ''}`),
   createDocument: (s: string, v: { client_id?: string | null; project_id?: string | null; title: string; kind: DocKind }) => post<Doc>(`/api/studios/${s}/documents`, v),
