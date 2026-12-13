@@ -84,6 +84,8 @@ struct Room {
     boards: Vec<crate::boards::BoardSummary>,
     /// Le Brand Hub du client est publié.
     brand_hub: bool,
+    /// Prochains rendez-vous avec le studio.
+    events: Vec<crate::work::Event>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -245,7 +247,10 @@ async fn load_room(s: &AppState, studio: Uuid, client: Uuid) -> ApiResult<Room> 
 
     let brand_hub = crate::brandhub::published_for(s, studio, client).await?;
 
+    let events = crate::work::upcoming_for_client(s, studio, client).await?;
+
     Ok(Room {
+        events,
         brand_hub,
         boards,
         welcome: Welcome {

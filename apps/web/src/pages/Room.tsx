@@ -218,7 +218,7 @@ function RoomView({ room, messages, preview, onSend, onReview, onDismissWelcome,
         {tab === 'brand-hub' ? <RoomHub load={loadHub} /> : <div className="page">
           <div className="page-narrow">
             {tab === 'apercu' && (project
-              ? <RoomOverview key={project.id} project={project} preview={preview} onReview={onReview} onOpenBoard={openBoard} />
+              ? <RoomOverview key={project.id} events={room.events} project={project} preview={preview} onReview={onReview} onOpenBoard={openBoard} />
               : <p className="muted">Aucun projet pour le moment.</p>)}
             {tab === 'boards' && (boardId
               ? <RoomBoard key={boardId} id={boardId} load={loadBoard} preview={preview} onBack={() => setBoardId(null)} onChanged={onBoardChanged} />
@@ -325,7 +325,7 @@ function Docs({ rows, empty }: { rows: { key: string; href?: string; title: stri
   )
 }
 
-function RoomOverview({ project, preview, onReview, onOpenBoard }: { project: RoomProject; preview?: boolean; onReview?: ViewProps['onReview']; onOpenBoard: (id: string) => void }) {
+function RoomOverview({ events, project, preview, onReview, onOpenBoard }: { events: Room['events']; project: RoomProject; preview?: boolean; onReview?: ViewProps['onReview']; onOpenBoard: (id: string) => void }) {
   const [phase, setPhase] = useState(project.phases.find((p) => p.state === 'current')?.name ?? project.phases[0]?.name)
   const [open, setOpen] = useState<string | null>(null)
   const steps = project.steps.filter((s) => s.stage === phase)
@@ -338,6 +338,17 @@ function RoomOverview({ project, preview, onReview, onOpenBoard }: { project: Ro
           {project.end_date ? `Livraison prévue le ${new Date(project.end_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : 'Pas encore de date de livraison'}
         </p>
       </div>
+
+      {events.length > 0 && (
+        <div className="card todo-card" style={{ borderColor: 'var(--line)' }}>
+          <strong>Prochain rendez-vous</strong>
+          <span className="small">
+            {events[0].title} · {new Date(events[0].starts_at).toLocaleString('fr-FR', events[0].all_day ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+          </span>
+          {events[0].location?.startsWith('http') && <a className="btn sm" href={events[0].location} target="_blank" rel="noreferrer">Rejoindre<ArrowUpRight size={12} /></a>}
+          {events.length > 1 && <span className="faint small">et {events.length - 1} autre{events.length > 2 ? 's' : ''}</span>}
+        </div>
+      )}
 
       {todo.length > 0 && (
         <div className="card todo-card">
