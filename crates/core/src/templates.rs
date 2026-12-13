@@ -87,9 +87,48 @@ pub fn brand_identity() -> ProcessTemplate {
     }
 }
 
+/// Projet de site web : cadrage, maquettes, développement, mise en ligne.
+pub fn website() -> ProcessTemplate {
+    use Audience::*;
+    use StepKind::*;
+    const CADRAGE: &str = "Cadrage";
+    const MAQUETTES: &str = "Maquettes";
+    const DEV: &str = "Développement";
+    const MISE_EN_LIGNE: &str = "Mise en ligne";
+    ProcessTemplate {
+        name: "Site web".into(),
+        stages: vec![CADRAGE.into(), MAQUETTES.into(), DEV.into(), MISE_EN_LIGNE.into()],
+        steps: vec![
+            with_form(s("quiz", "Quiz de découverte", CADRAGE, Form, Client, after(&[])), "quiz-decouverte"),
+            s("appel", "Atelier de cadrage", CADRAGE, Call, Studio, after(&["quiz"])),
+            s("proposition", "Proposition et devis", CADRAGE, Proposal, Client, after(&["appel"])),
+            s("contrat", "Contrat", CADRAGE, Contract, Client, after(&["proposition"])),
+            s("acompte", "Facture d'acompte", CADRAGE, Invoice, Client, after(&["contrat"])),
+            s("acces", "Accès et contenus", CADRAGE, Onboarding, Client, after(&["acompte"])),
+            s("arborescence", "Arborescence et parcours", MAQUETTES, Document, Studio, after(&["acces"])),
+            s("validation_arbo", "Validation de l'arborescence", MAQUETTES, Approval, Client, after(&["arborescence"])),
+            s("maquettes", "Maquettes desktop et mobile", MAQUETTES, Review, Client, after(&["validation_arbo"])),
+            s("validation_maquettes", "Validation des maquettes", MAQUETTES, Approval, Client, after(&["maquettes"])),
+            s("integration", "Intégration", DEV, Task, Studio, after(&["validation_maquettes"])),
+            s("recette", "Recette sur le site de test", DEV, Review, Client, after(&["integration"])),
+            s("solde", "Facture de solde", MISE_EN_LIGNE, Invoice, Client, after(&["recette"])),
+            s("mise_en_ligne", "Mise en ligne", MISE_EN_LIGNE, Task, Studio, after(&["solde"])),
+            s("formation", "Prise en main de l'administration", MISE_EN_LIGNE, Delivery, Client, after(&["mise_en_ligne"])),
+            s(
+                "suivi_1_mois",
+                "Point à un mois",
+                MISE_EN_LIGNE,
+                Task,
+                Studio,
+                Trigger::Delay { steps: vec!["mise_en_ligne".into()], days: 30 },
+            ),
+        ],
+    }
+}
+
 /// Tous les templates intégrés, indexés par identifiant.
 pub fn builtin() -> Vec<(&'static str, ProcessTemplate)> {
-    vec![("identite-de-marque", brand_identity())]
+    vec![("identite-de-marque", brand_identity()), ("site-web", website())]
 }
 
 #[cfg(test)]

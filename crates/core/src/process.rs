@@ -132,7 +132,24 @@ pub enum ProcessError {
     Cycle(String),
     #[error("délai négatif sur `{0}`")]
     NegativeDelay(String),
+    #[error("le process doit avoir un nom")]
+    EmptyName,
+    #[error("une phase n'a pas de nom")]
+    EmptyStage,
+    #[error("la phase « {0} » existe deux fois")]
+    DuplicateStage(String),
+    #[error("une étape de la phase « {0} » n'a pas de titre")]
+    EmptyTitle(String),
+    #[error("clé d'étape invalide : `{0}`")]
+    BadKey(String),
+    #[error("le délai de « {0} » dépasse un an")]
+    DelayTooLong(String),
+    #[error("trop d'éléments (au plus {MAX_STAGES} phases et {MAX_STEPS} étapes)")]
+    TooLarge,
 }
+
+pub const MAX_STAGES: usize = 12;
+pub const MAX_STEPS: usize = 150;
 
 impl ProcessTemplate {
     /// Vérifie qu'un template est exécutable : clés uniques, dépendances
@@ -167,6 +184,67 @@ impl ProcessTemplate {
             }
         }
         self.check_acyclic()
+    }
+
+    /// Validation d'un process modifié par un studio : en plus de [`validate`],
+    /// noms et titres non vides, phases uniques, clés simples, délais bornés.
+    pub fn validate_editable(&self) -> Result<(), ProcessError> {
+        if self.name.trim().is_empty() {
+            return Err(ProcessError::EmptyName);
+        }
+        if self.stages.len() > MAX_STAGES || self.steps.len() > MAX_STEPS {
+            return Err(ProcessError::TooLarge);
+        }
+        let mut seen = HashSet::new();
+        for st in &self.stages {
+            if st.trim().is_empty() {
+                return Err(ProcessError::EmptyStage);
+            }
+            if !seen.insert(st.trim().to_lowercase()) {
+                return Err(ProcessError::DuplicateStage(st.clone()));
+            }
+        }
+        for s in &self.steps {
+            let ok_key = !s.key.is_empty()
+                && s.key.len() <= 40
+                && s.key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
+            if !ok_key {
+                return Err(ProcessError::BadKey(s.key.clone()));
+            }
+            if s.title.trim().is_empty() {
+                return Err(ProcessError::EmptyTitle(s.stage.clone()));
+            }
+            if let Trigger::Delay { days, .. } = s.trigger {
+                if days > 365 {
+                    return Err(ProcessError::DelayTooLong(s.title.clone()));
+                }
+            }
+        }
+        self.validate()
+    }
+
+    /// Retire un step et le supprime des prérequis des autres.
+    pub fn remove_step(&mut self, key: &str) {
+        self.steps.retain(|s| s.key != key);
+        for s in &mut self.steps {
+            if let Trigger::After { steps } | Trigger::Delay { steps, .. } = &mut s.trigger {
+                steps.retain(|k| k != key);
+            }
+        }
+    }
+
+    /// Renomme une phase et y rattache ses steps.
+    pub fn rename_stage(&mut self, old: &str, new: &str) {
+        for st in &mut self.stages {
+            if st == old {
+                *st = new.to_string();
+            }
+        }
+        for s in &mut self.steps {
+            if s.stage == old {
+                s.stage = new.to_string();
+            }
+        }
     }
 
     fn check_acyclic(&self) -> Result<(), ProcessError> {
@@ -274,6 +352,40 @@ pub fn steps_to_unlock(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod edit_tests {
+    use super::*;
+    use crate::templates::brand_identity;
+
+    #[test]
+    fn edition_valide_et_erreurs() {
+        let mut t = brand_identity();
+        assert_eq!(t.validate_editable(), Ok(()));
+        t.remove_step("appel");
+        assert_eq!(t.validate_editable(), Ok(()));
+        assert!(t.steps.iter().all(|s| !matches!(&s.trigger, Trigger::After { steps } if steps.contains(&"appel".to_string()))));
+        t.rename_stage("Design", "Création");
+        assert!(t.steps.iter().any(|s| s.stage == "Création"));
+        assert_eq!(t.validate_editable(), Ok(()));
+
+        let mut bad = t.clone();
+        bad.stages.push("création".into());
+        assert_eq!(bad.validate_editable(), Err(ProcessError::DuplicateStage("création".into())));
+        let mut bad = t.clone();
+        bad.steps[0].title = "  ".into();
+        assert!(matches!(bad.validate_editable(), Err(ProcessError::EmptyTitle(_))));
+        let mut bad = t.clone();
+        bad.steps[0].key = "Quiz !".into();
+        assert!(matches!(bad.validate_editable(), Err(ProcessError::BadKey(_))));
+        let mut bad = t.clone();
+        bad.steps[1].trigger = Trigger::Delay { steps: vec![], days: 400 };
+        assert!(matches!(bad.validate_editable(), Err(ProcessError::DelayTooLong(_))));
+        let mut bad = t.clone();
+        bad.stages.retain(|s| s != "Livraison");
+        assert!(matches!(bad.validate_editable(), Err(ProcessError::UnknownStage { .. })));
+    }
 }
 
 #[cfg(test)]

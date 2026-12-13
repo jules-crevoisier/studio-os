@@ -14,6 +14,7 @@ mod images;
 mod library;
 mod mail;
 mod paperwork;
+mod processes;
 mod room;
 mod routes;
 mod steps;

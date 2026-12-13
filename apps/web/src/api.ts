@@ -45,15 +45,18 @@ export interface ProjectDetail {
   stages: string[]
   steps: Step[]
 }
+export type StepTrigger = { type: 'manual' } | { type: 'after'; steps: string[] } | { type: 'delay'; steps: string[]; days: number }
 export interface TemplateStep {
   key: string
   title: string
   stage: string
   kind: string
   audience: 'client' | 'studio'
+  trigger: StepTrigger
   form?: string
 }
-export interface ProcessTemplate { id: string; name: string; stages: string[]; steps: TemplateStep[] }
+export interface ProcessDefinition { name: string; stages: string[]; steps: TemplateStep[] }
+export interface ProcessTemplate extends ProcessDefinition { id: string; builtin: boolean; is_default: boolean; projects: number }
 export interface FormTemplate { id: string; title: string; intro: string; sections: { title: string; questions: unknown[] }[] }
 export interface ProjectForm {
   step_key: string
@@ -243,7 +246,11 @@ export const api = {
   requestCode: (email: string) => post('/api/auth/request-code', { email, kind: 'member' }),
   verify: (email: string, code: string) => post<Me>('/api/auth/verify', { email, code, kind: 'member' }),
   logout: () => post('/api/auth/logout', {}),
-  templates: () => call<ProcessTemplate[]>('/api/templates'),
+  templates: (s: string) => call<ProcessTemplate[]>(`/api/studios/${s}/templates`),
+  createTemplate: (s: string, from?: string) => post<ProcessTemplate>(`/api/studios/${s}/templates`, { from }),
+  saveTemplate: (s: string, id: string, v: ProcessDefinition) => call<ProcessTemplate>(`/api/studios/${s}/templates/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteTemplate: (s: string, id: string) => call<ProcessTemplate[]>(`/api/studios/${s}/templates/${id}`, { method: 'DELETE' }),
+  defaultTemplate: (s: string, id: string) => post<ProcessTemplate[]>(`/api/studios/${s}/templates/${id}/default`, {}),
   formTemplates: () => call<FormTemplate[]>('/api/form-templates'),
   clients: (s: string) => call<Client[]>(`/api/studios/${s}/clients`),
   createClient: (s: string, c: { name: string; company?: string; email: string; color: string }) =>

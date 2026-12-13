@@ -91,8 +91,8 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   else if (financeMatch) page = <div className="page"><div className="page-narrow"><FinancePage studioId={studio.id} clients={clients} tab={(financeMatch[1] as 'abonnements' | 'relances') ?? 'clients'} /></div></div>
   else if (boardMatch) page = <div className="page"><BoardEditor studio={studio} id={boardMatch[1]} clients={clients} /></div>
   else if (path === '/boards') page = <div className="page"><div className="page-narrow"><BoardsList studio={studio} clients={clients} /></div></div>
-  else if (processMatch) page = <ProcessDetail id={processMatch[1]} />
-  else if (path === '/process') page = <ProcessList />
+  else if (processMatch) page = <ProcessDetail studio={studio} id={processMatch[1]} />
+  else if (path === '/process') page = <ProcessList studio={studio} />
   else if (path === '/formulaires') page = <FormsPage />
   else if (path === '/' || !current) page = <Home firstName={firstName} projects={projects} onNewClient={() => setNewClient(true)} />
   else {
