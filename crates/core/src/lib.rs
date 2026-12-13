@@ -17,3 +17,4 @@ pub mod pdf;
 pub mod docs_pdf;
 pub mod stripe;
 pub mod artifacts;
+pub mod canvas;

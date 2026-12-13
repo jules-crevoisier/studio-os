@@ -6,6 +6,7 @@ use tracing_subscriber::EnvFilter;
 mod artifacts;
 mod auth;
 mod boards;
+mod canvas;
 mod brandhub;
 mod documents;
 mod error;
