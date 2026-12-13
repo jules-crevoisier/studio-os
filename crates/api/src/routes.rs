@@ -9,20 +9,21 @@ use studio_core::{
     process::{ProcessTemplate, StepKind, StepStatus, Audience},
     templates,
 };
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_http::trace::TraceLayer;
 use uuid::Uuid;
 
 use crate::{
     AppState,
+    auth::{self, MemberSession},
     error::{ApiError, ApiResult},
     steps::unlock_ready_steps,
 };
 
 pub fn router(state: AppState) -> Router {
     Router::new()
+        .merge(auth::router())
         .route("/health", get(|| async { "ok" }))
         .route("/api/templates", get(list_templates))
-        .route("/api/studios", get(list_studios).post(create_studio))
         .route(
             "/api/studios/{studio}/clients",
             get(list_clients).post(create_client),
@@ -36,7 +37,6 @@ pub fn router(state: AppState) -> Router {
             "/api/studios/{studio}/projects/{project}/steps/{key}/status",
             post(set_step_status),
         )
-        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
@@ -55,45 +55,6 @@ async fn list_templates() -> Json<Vec<TemplateOut>> {
             .map(|(id, template)| TemplateOut { id, template })
             .collect(),
     )
-}
-
-// ---------- Studios ----------
-
-#[derive(Serialize, sqlx::FromRow)]
-struct Studio {
-    id: Uuid,
-    name: String,
-    slug: String,
-    created_at: DateTime<Utc>,
-}
-
-#[derive(Deserialize)]
-struct NewStudio {
-    name: String,
-    slug: String,
-}
-
-async fn list_studios(State(s): State<AppState>) -> ApiResult<Json<Vec<Studio>>> {
-    let rows = sqlx::query_as("SELECT * FROM studios ORDER BY created_at")
-        .fetch_all(&s.db)
-        .await?;
-    Ok(Json(rows))
-}
-
-async fn create_studio(
-    State(s): State<AppState>,
-    Json(input): Json<NewStudio>,
-) -> ApiResult<Json<Studio>> {
-    if input.name.trim().is_empty() || input.slug.trim().is_empty() {
-        return Err(ApiError::BadRequest("nom et slug obligatoires".into()));
-    }
-    let row = sqlx::query_as("INSERT INTO studios (id, name, slug) VALUES ($1, $2, $3) RETURNING *")
-        .bind(Uuid::new_v4())
-        .bind(input.name.trim())
-        .bind(input.slug.trim())
-        .fetch_one(&s.db)
-        .await?;
-    Ok(Json(row))
 }
 
 // ---------- Clients ----------
@@ -124,8 +85,10 @@ fn default_locale() -> String {
 
 async fn list_clients(
     State(s): State<AppState>,
+    auth: MemberSession,
     Path(studio): Path<Uuid>,
 ) -> ApiResult<Json<Vec<Client>>> {
+    auth.check_studio(studio)?;
     let rows = sqlx::query_as("SELECT * FROM clients WHERE studio_id = $1 ORDER BY name")
         .bind(studio)
         .fetch_all(&s.db)
@@ -135,9 +98,11 @@ async fn list_clients(
 
 async fn create_client(
     State(s): State<AppState>,
+    auth: MemberSession,
     Path(studio): Path<Uuid>,
     Json(input): Json<NewClient>,
 ) -> ApiResult<Json<Client>> {
+    auth.check_studio(studio)?;
     if input.name.trim().is_empty() || !input.email.contains('@') {
         return Err(ApiError::BadRequest("nom et e-mail valides obligatoires".into()));
     }
@@ -172,8 +137,10 @@ struct ProjectSummary {
 
 async fn list_projects(
     State(s): State<AppState>,
+    auth: MemberSession,
     Path(studio): Path<Uuid>,
 ) -> ApiResult<Json<Vec<ProjectSummary>>> {
+    auth.check_studio(studio)?;
     let rows = sqlx::query_as(
         "SELECT p.id, p.client_id, c.name AS client_name, p.name, p.created_at,
                 COUNT(st.key) AS steps_total,
@@ -204,9 +171,11 @@ struct NewProject {
 
 async fn create_project(
     State(s): State<AppState>,
+    auth: MemberSession,
     Path(studio): Path<Uuid>,
     Json(input): Json<NewProject>,
 ) -> ApiResult<Json<ProjectDetail>> {
+    auth.check_studio(studio)?;
     let template = templates::builtin()
         .into_iter()
         .find(|(id, _)| *id == input.template)
@@ -324,8 +293,10 @@ async fn load_project(s: &AppState, studio: Uuid, id: Uuid) -> ApiResult<Project
 
 async fn get_project(
     State(s): State<AppState>,
+    auth: MemberSession,
     Path((studio, project)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<Json<ProjectDetail>> {
+    auth.check_studio(studio)?;
     load_project(&s, studio, project).await.map(Json)
 }
 
@@ -336,9 +307,11 @@ struct StatusChange {
 
 async fn set_step_status(
     State(s): State<AppState>,
+    auth: MemberSession,
     Path((studio, project, key)): Path<(Uuid, Uuid, String)>,
     Json(input): Json<StatusChange>,
 ) -> ApiResult<Json<ProjectDetail>> {
+    auth.check_studio(studio)?;
     let mut tx = s.db.begin().await?;
     let (process,): (serde_json::Value,) =
         sqlx::query_as("SELECT process FROM projects WHERE id = $1 AND studio_id = $2 FOR UPDATE")

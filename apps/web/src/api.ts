@@ -1,6 +1,13 @@
 export type StepStatus = 'locked' | 'ready' | 'in_progress' | 'done' | 'skipped'
 
 export interface Studio { id: string; name: string; slug: string }
+export interface Me {
+  kind: 'member' | 'client'
+  id: string
+  name: string
+  email: string
+  studio: Studio
+}
 export interface Client {
   id: string
   name: string
@@ -48,8 +55,11 @@ const post = <T,>(path: string, data: unknown) =>
   call<T>(path, { method: 'POST', body: JSON.stringify(data) })
 
 export const api = {
-  studios: () => call<Studio[]>('/api/studios'),
-  createStudio: (name: string, slug: string) => post<Studio>('/api/studios', { name, slug }),
+  me: () => call<Me>('/api/auth/me'),
+  signup: (d: { studio_name: string; slug: string; name: string; email: string }) => post('/api/auth/signup', d),
+  requestCode: (email: string) => post('/api/auth/request-code', { email, kind: 'member' }),
+  verify: (email: string, code: string) => post<Me>('/api/auth/verify', { email, code, kind: 'member' }),
+  logout: () => post('/api/auth/logout', {}),
   clients: (s: string) => call<Client[]>(`/api/studios/${s}/clients`),
   createClient: (s: string, c: { name: string; company?: string; email: string }) =>
     post<Client>(`/api/studios/${s}/clients`, c),

@@ -3,13 +3,18 @@ use std::net::SocketAddr;
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
+mod auth;
 mod error;
+mod mail;
 mod routes;
 mod steps;
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: sqlx::PgPool,
+    pub mailer: mail::SharedMailer,
+    /// Cookies `Secure` (désactivé seulement en dev HTTP local).
+    pub secure_cookies: bool,
 }
 
 #[tokio::main]
@@ -23,7 +28,12 @@ async fn main() -> anyhow::Result<()> {
     let db = PgPoolOptions::new().max_connections(20).connect(&url).await?;
     sqlx::migrate!("./migrations").run(&db).await?;
 
-    let state = AppState { db };
+    let secure_cookies = std::env::var("INSECURE_COOKIES").is_err();
+    let state = AppState {
+        db,
+        mailer: std::sync::Arc::new(mail::LogMailer),
+        secure_cookies,
+    };
     tokio::spawn(steps::delay_ticker(state.clone()));
 
     let addr: SocketAddr = std::env::var("BIND")

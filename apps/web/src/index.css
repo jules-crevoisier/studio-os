@@ -46,6 +46,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--muted); marg
 .brand small { display: block; color: #a9a49c; font-size: 0.8rem; }
 .brand-mark { width: 30px; height: 30px; border-radius: 50%; border: 4px solid var(--accent); display: inline-block; box-shadow: inset 0 0 0 6px var(--ink), inset 0 0 0 12px var(--paper); }
 .brand-mark.big { width: 48px; height: 48px; border-width: 6px; box-shadow: inset 0 0 0 10px var(--card), inset 0 0 0 20px var(--ink); }
+.sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 0.25rem; color: #cfcac1; }
 .sidebar nav { display: flex; flex-direction: column; gap: 0.25rem; }
 .sidebar nav button { text-align: left; background: transparent; border: 0; color: #cfcac1; border-radius: 10px; padding: 0.6rem 0.75rem; font-size: 0.95rem; }
 .sidebar nav button.active { background: var(--ink-2); color: #fff; }
