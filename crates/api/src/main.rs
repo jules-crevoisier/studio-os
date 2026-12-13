@@ -8,6 +8,7 @@ mod error;
 mod forms;
 mod mail;
 mod paperwork;
+mod room;
 mod routes;
 mod steps;
 

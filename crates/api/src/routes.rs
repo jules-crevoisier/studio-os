@@ -24,6 +24,7 @@ pub fn router(state: AppState) -> Router {
         .merge(auth::router())
         .merge(crate::forms::router())
         .merge(crate::paperwork::router())
+        .merge(crate::room::router())
         .route("/health", get(|| async { "ok" }))
         .route("/api/templates", get(list_templates))
         .route(

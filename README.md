@@ -23,6 +23,8 @@ cd apps/web && npm install && npm run dev   # front sur http://localhost:5173
 
 Connexion : sans mot de passe, par code à 6 chiffres envoyé par e-mail (membres du studio et clients). En dev, le code s'affiche dans les logs de l'API ; lancez l'API avec `INSECURE_COOKIES=1` pour que le cookie de session passe en HTTP local.
 
+Espace client : `http://localhost:5173/r/<identifiant-du-studio>` (ex. `/r/demo`). Le client se connecte avec son e-mail et un code, voit ses phases, valide ou commente les étapes, signe ses contrats, règle ses factures et écrit au studio. Côté studio, « Voir comme le client » affiche la même page, encadrée de rouge, sans pouvoir agir.
+
 Variables : `DATABASE_URL` (défaut `postgres://studio:studio@localhost:5432/studio`), `BIND` (défaut `0.0.0.0:8080`), `RUST_LOG`.
 
 ## Tests
