@@ -14,6 +14,7 @@ import { Login } from './pages/Login'
 import { ProcessDetail, ProcessList } from './pages/ProcessPage'
 import { Soon } from './pages/Soon'
 import { RoomPreview } from './pages/Room'
+import { BoardEditor, BoardsList } from './pages/Boards'
 import { navigate, usePath } from './router'
 
 type NavDef = { path: string; label: string; icon: ReactNode }
@@ -57,14 +58,15 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   useEffect(reload, [reload])
 
   const asClient = path.match(/^\/clients\/([0-9a-f-]{36})\/vue-client$/)
-  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures)(?:\/([0-9a-f-]{36}))?)?$/)
+  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures|boards)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
+  const boardMatch = path.match(/^\/boards\/([0-9a-f-]{36})$/)
   const all = [...NAV, ...WORK]
   const current = clientMatch
     ? { label: clients.find((c) => c.id === clientMatch[1])?.name ?? 'Client', icon: null }
     : path === '/reglages'
       ? { label: 'Réglages', icon: <MoreHorizontal size={I} /> }
-      : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : NAV[0])
+      : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : boardMatch ? WORK[3] : NAV[0])
   const firstName = me.name.split(' ')[0]
 
   // Bien démarrer : étapes réellement vérifiables aujourd'hui.
@@ -72,8 +74,10 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   let page: ReactNode
   const activeClient = clientMatch ? clients.find((c) => c.id === clientMatch[1]) : undefined
-  if (clientMatch) page = activeClient ? <ClientPage key={clientMatch[1]} studio={studio} client={activeClient} projects={projects} tab={(clientMatch[2] as ClientTab) ?? 'apercu'} docId={clientMatch[3]} /> : <div className="page muted">Chargement…</div>
+  if (clientMatch) page = activeClient ? <ClientPage key={clientMatch[1]} studio={studio} client={activeClient} clients={clients} projects={projects} tab={(clientMatch[2] as ClientTab) ?? 'apercu'} docId={clientMatch[3]} /> : <div className="page muted">Chargement…</div>
   else if (path === '/reglages') page = <SettingsPage studio={studio} />
+  else if (boardMatch) page = <div className="page"><BoardEditor studio={studio} id={boardMatch[1]} clients={clients} /></div>
+  else if (path === '/boards') page = <div className="page"><div className="page-narrow"><BoardsList studio={studio} clients={clients} /></div></div>
   else if (processMatch) page = <ProcessDetail id={processMatch[1]} />
   else if (path === '/process') page = <ProcessList />
   else if (path === '/formulaires') page = <FormsPage />
@@ -119,7 +123,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
         {workOpen && (
           <div className="nav-sub">
             {WORK.map((n) => (
-              <button key={n.path} className={`nav-item ${path === n.path ? 'on' : ''}`} onClick={() => navigate(n.path)}>{n.icon}{n.label}</button>
+              <button key={n.path} className={`nav-item ${path === n.path || (n.path === '/boards' && boardMatch) ? 'on' : ''}`} onClick={() => navigate(n.path)}>{n.icon}{n.label}</button>
             ))}
           </div>
         )}

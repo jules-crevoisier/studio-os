@@ -81,6 +81,7 @@ struct Room {
     projects: Vec<RoomProject>,
     contracts: Vec<RoomContract>,
     invoices: Vec<RoomInvoice>,
+    boards: Vec<crate::boards::BoardSummary>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -142,6 +143,8 @@ enum Action {
     Invoice { token: String },
     /// Valider ou demander des modifications.
     Review,
+    /// Choisir une direction sur le board partagé.
+    Board { id: Uuid },
     /// Le studio prépare le document : rien à faire pour l'instant.
     Waiting,
 }
@@ -184,7 +187,6 @@ fn reviewable(kind: StepKind) -> bool {
             | StepKind::Onboarding
             | StepKind::Approval
             | StepKind::Review
-            | StepKind::Moodboard
             | StepKind::Delivery
             | StepKind::Document
     )
@@ -237,7 +239,10 @@ async fn load_room(s: &AppState, studio: Uuid, client: Uuid) -> ApiResult<Room> 
     .fetch_all(&s.db)
     .await?;
 
+    let boards = crate::boards::shared_with(s, studio, client).await?;
+
     Ok(Room {
+        boards,
         welcome: Welcome {
             title: welcome_title.unwrap_or_else(|| format!("Bienvenue, {first_name}")),
             body: welcome_body.unwrap_or_else(|| DEFAULT_WELCOME_BODY.into()),
@@ -283,6 +288,13 @@ async fn load_project(
     .bind(id)
     .fetch_optional(&s.db)
     .await?;
+    let board: Option<(Uuid,)> = sqlx::query_as(
+        "SELECT id FROM boards WHERE project_id = $1 AND status = 'shared' AND chosen_direction IS NULL
+         ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&s.db)
+    .await?;
     let reviews: Vec<Review> = sqlx::query_as(
         "SELECT DISTINCT ON (step_key) step_key, decision, comment, author_name, created_at
          FROM step_reviews WHERE project_id = $1 ORDER BY step_key, created_at DESC",
@@ -314,6 +326,7 @@ async fn load_project(
                 .as_ref()
                 .map(|(token,)| Action::Invoice { token: token.clone() })
                 .unwrap_or(Action::Waiting),
+            StepKind::Moodboard => board.map(|(id,)| Action::Board { id }).unwrap_or(Action::Waiting),
             k if reviewable(k) => Action::Review,
             _ => Action::Waiting,
         });

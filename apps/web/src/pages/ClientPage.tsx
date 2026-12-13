@@ -4,9 +4,10 @@ import { api, type Message, type RoomReview, type Client, type ProjectDetail, ty
 import { Pastille } from '../components/PhaseBar'
 import { navigate } from '../router'
 import { Chat } from './Room'
+import { BoardEditor, BoardsList } from './Boards'
 import { ContractEditor, Contracts, InvoiceEditor, Invoices } from './Paperwork'
 
-export type ClientTab = 'apercu' | 'contrats' | 'factures'
+export type ClientTab = 'apercu' | 'contrats' | 'factures' | 'boards'
 
 const KIND: Record<string, string> = {
   form: 'Questionnaire', call: 'Appel', proposal: 'Proposition', contract: 'Contrat', invoice: 'Facture',
@@ -22,7 +23,7 @@ function turn(s: Step): { label: string; cls: string } {
   return { label: s.status === 'in_progress' ? 'En cours' : 'À vous', cls: 'amber' }
 }
 
-export function ClientPage({ studio, client, projects, tab, docId }: { studio: Studio; client: Client; projects: ProjectSummary[]; tab: ClientTab; docId?: string }) {
+export function ClientPage({ studio, client, clients, projects, tab, docId }: { studio: Studio; client: Client; clients: Client[]; projects: ProjectSummary[]; tab: ClientTab; docId?: string }) {
   const summary = projects.find((p) => p.client_id === client.id)
   const head = (
     <>
@@ -34,7 +35,7 @@ export function ClientPage({ studio, client, projects, tab, docId }: { studio: S
         </div>
       </div>
       <div className="client-tabs no-print">
-        {([['apercu', "Vue d'ensemble"], ['contrats', 'Contrats'], ['factures', 'Factures']] as const).map(([k, l]) => (
+        {([['apercu', "Vue d'ensemble"], ['contrats', 'Contrats'], ['factures', 'Factures'], ['boards', 'Boards']] as const).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => navigate(`/clients/${client.id}${k === 'apercu' ? '' : '/' + k}`)}>{l}</button>
         ))}
       </div>
@@ -47,6 +48,7 @@ export function ClientPage({ studio, client, projects, tab, docId }: { studio: S
         <div className={wide ? '' : 'page-narrow'}>
           {!wide && head}
           {tab === 'contrats' && (docId ? <ContractEditor studio={studio} client={client} id={docId} /> : <Contracts studio={studio} client={client} project={summary} />)}
+          {tab === 'boards' && (docId ? <BoardEditor studio={studio} id={docId} clients={clients} clientId={client.id} /> : <BoardsList studio={studio} clients={clients} clientId={client.id} />)}
           {tab === 'factures' && (docId ? <InvoiceEditor studio={studio} client={client} id={docId} /> : <Invoices studio={studio} client={client} project={summary} />)}
         </div>
       </div>
