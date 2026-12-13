@@ -642,6 +642,8 @@ struct PublicInvoice {
     studio: Settings,
     client_name: String,
     client_address: Option<String>,
+    /// Paiement par carte (Stripe) activé par le studio.
+    card_payment: bool,
 }
 
 async fn public_invoice(State(s): State<AppState>, Path(token): Path<String>) -> ApiResult<Json<PublicInvoice>> {
@@ -660,7 +662,8 @@ async fn public_invoice(State(s): State<AppState>, Path(token): Path<String>) ->
         .await?;
     let settings: Settings = sqlx::query_as(SETTINGS_SQL).bind(studio).fetch_one(&s.db).await?;
     let (client_name, client_address) = client_in_studio(&s, studio, client).await?;
-    Ok(Json(PublicInvoice { invoice: row.into(), studio: settings, client_name, client_address }))
+    let card_payment = crate::stripe::card_enabled(&s, studio).await?;
+    Ok(Json(PublicInvoice { invoice: row.into(), studio: settings, client_name, client_address, card_payment }))
 }
 
 // ---------- PDF générés côté serveur ----------

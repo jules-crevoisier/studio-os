@@ -1,6 +1,6 @@
 import { ArrowLeft, Download, FileSignature, Plus, Receipt, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, type Client, type Contract, type Invoice, type ProjectSummary, type StudioSettings, type Studio } from '../api'
+import { api, type StripeConfig, type Client, type Contract, type Invoice, type ProjectSummary, type StudioSettings, type Studio } from '../api'
 import { ContractPage, InvoicePage, euros, frDate } from '../components/Docs'
 import { PaymentsPanel } from './Finance'
 import { EmptyState } from '../components/EmptyState'
@@ -275,6 +275,52 @@ export function SettingsPage({ studio }: { studio: Studio }) {
         </div>
         <div className="row" style={{ alignItems: 'center' }}><button className="btn primary" style={{ flex: 'none' }}>Enregistrer</button><span className="muted small">{msg}</span></div>
       </form>
+      <StripeSettings studio={studio} />
     </div></div>
+  )
+}
+
+/** Paiement par carte : clés Stripe du studio et adresse du webhook. */
+function StripeSettings({ studio }: { studio: Studio }) {
+  const [cfg, setCfg] = useState<StripeConfig | null>(null)
+  const [key, setKey] = useState('')
+  const [wh, setWh] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { api.stripe(studio.id).then(setCfg) }, [studio.id])
+  if (!cfg) return null
+  const save = () => {
+    setBusy(true); setMsg(null)
+    api.saveStripe(studio.id, { secret_key: key || undefined, webhook_secret: wh || undefined })
+      .then((c) => { setCfg(c); setKey(''); setWh(''); setMsg('Enregistré') }, (e) => setMsg(e.message))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <>
+      <h2 style={{ margin: '32px 0 4px' }}>Paiement en ligne</h2>
+      <p className="muted small" style={{ marginBottom: 16 }}>Avec Stripe, vos clients règlent leurs factures par carte depuis leur lien. L'argent arrive sur votre compte Stripe et la facture se met à jour toute seule.</p>
+      <div className="card sec-edit" style={{ padding: 16, gap: 12 }}>
+        <div className="row" style={{ alignItems: 'center', gap: 8 }}>
+          <span className={`badge ${cfg.enabled ? 'green' : cfg.key_hint ? 'amber' : ''}`} style={{ flex: 'none' }}>{cfg.enabled ? 'Activé' : cfg.key_hint ? 'Webhook manquant' : 'Désactivé'}</span>
+          {cfg.key_hint && <span className="faint small mono">{cfg.key_hint}</span>}
+          {cfg.test_mode && <span className="badge blue" style={{ flex: 'none' }}>Mode test</span>}
+        </div>
+        <label className="field"><span>Clé secrète</span><input className="input" type="password" autoComplete="off" placeholder={cfg.key_hint ? 'Laisser vide pour garder la clé actuelle' : 'sk_live_…'} value={key} onChange={(e) => setKey(e.target.value)} /></label>
+        <label className="field">
+          <span>Adresse du webhook</span>
+          <div className="row" style={{ gap: 8 }}>
+            <input className="input mono" readOnly value={cfg.webhook_url} onFocus={(e) => e.target.select()} />
+            <button type="button" className="btn" style={{ flex: 'none' }} onClick={() => navigator.clipboard.writeText(cfg.webhook_url).then(() => setMsg('Adresse copiée'))}>Copier</button>
+          </div>
+          <small className="faint">Dans Stripe, Développeurs, Webhooks : ajoutez cette adresse avec les événements checkout.session.completed et checkout.session.async_payment_succeeded.</small>
+        </label>
+        <label className="field"><span>Secret de signature du webhook</span><input className="input" type="password" autoComplete="off" placeholder={cfg.webhook_configured ? 'Laisser vide pour garder le secret actuel' : 'whsec_…'} value={wh} onChange={(e) => setWh(e.target.value)} /></label>
+        <div className="row" style={{ alignItems: 'center' }}>
+          <button className="btn primary" style={{ flex: 'none' }} disabled={busy || (!key && !wh)} onClick={save}>{busy ? 'Vérification…' : 'Enregistrer'}</button>
+          {cfg.key_hint && <button className="btn ghost" style={{ flex: 'none' }} onClick={() => api.disableStripe(studio.id).then(setCfg)}>Désactiver</button>}
+          <span className="muted small">{msg}</span>
+        </div>
+      </div>
+    </>
   )
 }

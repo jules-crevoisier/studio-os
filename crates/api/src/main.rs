@@ -17,6 +17,7 @@ mod paperwork;
 mod room;
 mod routes;
 mod steps;
+mod stripe;
 mod work;
 
 #[derive(Clone)]
