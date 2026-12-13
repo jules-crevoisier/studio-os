@@ -108,6 +108,26 @@ export interface StudioSettings {
   bic: string | null
 }
 
+export interface RoomReview { step_key: string; decision: 'approved' | 'changes'; comment: string; author_name: string; created_at: string }
+export type RoomAction =
+  | { type: 'form'; token: string }
+  | { type: 'contract'; token: string }
+  | { type: 'invoice'; token: string }
+  | { type: 'review' }
+  | { type: 'waiting' }
+export interface RoomStep extends Step { action: RoomAction | null; last_review: RoomReview | null }
+export interface RoomPhase { name: string; state: 'done' | 'current' | 'upcoming'; total: number; done: number }
+export interface RoomProject { id: string; name: string; start_date: string | null; end_date: string | null; phases: RoomPhase[]; steps: RoomStep[] }
+export interface Room {
+  studio: { name: string; slug: string }
+  client: { id: string; name: string; color: string }
+  welcome: { title: string; body: string; show: boolean }
+  projects: RoomProject[]
+  contracts: { id: string; title: string; status: Contract['status']; version: number; token: string; client_signed_at: string | null }[]
+  invoices: { id: string; number: string | null; due_date: string; total: number; currency: string; status: Invoice['status']; token: string }[]
+}
+export interface Message { id: string; author_kind: 'member' | 'client'; author_name: string; body: string; created_at: string }
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -156,6 +176,20 @@ export const api = {
     call<Invoice>(`/api/studios/${s}/invoices/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
   publishInvoice: (s: string, id: string) => post<Invoice>(`/api/studios/${s}/invoices/${id}/publish`, {}),
   markPaid: (s: string, id: string) => post<Invoice>(`/api/studios/${s}/invoices/${id}/paid`, {}),
+  // Espace client
+  publicStudio: (slug: string) => call<{ name: string; slug: string }>(`/api/public/studios/${slug}`),
+  clientRequestCode: (email: string, studio_slug: string) => post('/api/auth/request-code', { email, kind: 'client', studio_slug }),
+  clientVerify: (email: string, code: string, studio_slug: string) => post<Me>('/api/auth/verify', { email, code, kind: 'client', studio_slug }),
+  room: () => call<Room>('/api/room'),
+  previewRoom: (s: string, c: string) => call<Room>(`/api/studios/${s}/clients/${c}/room`),
+  dismissWelcome: () => post('/api/room/welcome', {}),
+  review: (project: string, key: string, decision: 'approved' | 'changes', comment: string) =>
+    post<Room>(`/api/room/projects/${project}/steps/${key}/review`, { decision, comment }),
+  roomMessages: () => call<Message[]>('/api/room/messages'),
+  sendRoomMessage: (body: string) => post<Message[]>('/api/room/messages', { body }),
+  clientMessages: (s: string, c: string) => call<Message[]>(`/api/studios/${s}/clients/${c}/messages`),
+  sendClientMessage: (s: string, c: string, body: string) => post<Message[]>(`/api/studios/${s}/clients/${c}/messages`, { body }),
+  reviews: (s: string, p: string) => call<RoomReview[]>(`/api/studios/${s}/projects/${p}/reviews`),
   setStep: (s: string, p: string, key: string, status: StepStatus) =>
     post<ProjectDetail>(`/api/studios/${s}/projects/${p}/steps/${key}/status`, { status }),
 }

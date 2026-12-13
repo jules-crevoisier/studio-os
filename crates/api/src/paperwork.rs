@@ -370,19 +370,25 @@ async fn sign_contract(
         .and_then(|h| h.to_str().ok())
         .and_then(|h| h.split(',').next())
         .map(|h| h.trim().to_string());
-    let r = sqlx::query(
+    let mut tx = s.db.begin().await?;
+    let signed: Option<(Option<Uuid>,)> = sqlx::query_as(
         "UPDATE contracts SET status = 'signed', client_signer = $2, client_signed_at = now(), client_sign_ip = $3, updated_at = now()
-         WHERE token = $1 AND status = 'sent'",
+         WHERE token = $1 AND status = 'sent' RETURNING project_id",
     )
     .bind(&token)
     .bind(v.name.trim())
     .bind(ip)
-    .execute(&s.db)
+    .fetch_optional(&mut *tx)
     .await?;
-    if r.rows_affected() == 0 {
+    let Some((project,)) = signed else {
         load_public_contract(&s, &token).await?;
         return Err(ApiError::Conflict("ce contrat n'est plus à signer".into()));
+    };
+    // La signature fait avancer le process du projet lié.
+    if let Some(project) = project {
+        crate::steps::complete_first_of_kind(&mut tx, project, studio_core::process::StepKind::Contract).await?;
     }
+    tx.commit().await?;
     load_public_contract(&s, &token).await.map(Json)
 }
 
@@ -590,17 +596,24 @@ async fn publish_invoice(State(s): State<AppState>, auth: MemberSession, Path((s
 
 async fn mark_paid(State(s): State<AppState>, auth: MemberSession, Path((studio, id)): Path<(Uuid, Uuid)>) -> ApiResult<Json<Invoice>> {
     auth.check_studio(studio)?;
-    let r = sqlx::query(
-        "UPDATE invoices SET status = 'paid', paid_at = now(), updated_at = now() WHERE id = $1 AND studio_id = $2 AND status = 'sent'",
+    let mut tx = s.db.begin().await?;
+    let paid: Option<(Option<Uuid>,)> = sqlx::query_as(
+        "UPDATE invoices SET status = 'paid', paid_at = now(), updated_at = now()
+         WHERE id = $1 AND studio_id = $2 AND status = 'sent' RETURNING project_id",
     )
     .bind(id)
     .bind(studio)
-    .execute(&s.db)
+    .fetch_optional(&mut *tx)
     .await?;
-    if r.rows_affected() == 0 {
+    let Some((project,)) = paid else {
         load_invoice(&s, studio, id).await?;
         return Err(ApiError::Conflict("seule une facture envoyée peut être marquée payée".into()));
+    };
+    // Le paiement termine l'étape « facture » ouverte du projet lié.
+    if let Some(project) = project {
+        crate::steps::complete_first_of_kind(&mut tx, project, studio_core::process::StepKind::Invoice).await?;
     }
+    tx.commit().await?;
     load_invoice(&s, studio, id).await.map(Json)
 }
 

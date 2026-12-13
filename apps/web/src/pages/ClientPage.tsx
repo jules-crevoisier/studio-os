@@ -1,8 +1,9 @@
-import { Check, Copy, Lock } from 'lucide-react'
+import { Check, Copy, Lock, MessageSquare } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, type Client, type ProjectDetail, type ProjectForm, type ProjectSummary, type Step, type StepStatus, type Studio } from '../api'
+import { api, type Message, type RoomReview, type Client, type ProjectDetail, type ProjectForm, type ProjectSummary, type Step, type StepStatus, type Studio } from '../api'
 import { Pastille } from '../components/PhaseBar'
 import { navigate } from '../router'
+import { Chat } from './Room'
 import { ContractEditor, Contracts, InvoiceEditor, Invoices } from './Paperwork'
 
 export type ClientTab = 'apercu' | 'contrats' | 'factures'
@@ -51,10 +52,31 @@ export function ClientPage({ studio, client, projects, tab, docId }: { studio: S
       </div>
     )
   }
-  return <Overview studio={studio} summary={summary} head={head} />
+  return <Overview studio={studio} client={client} summary={summary} head={head} />
 }
 
-function Overview({ studio, summary, head }: { studio: Studio; summary?: ProjectSummary; head: ReactNode }) {
+function Overview({ studio, client, summary, head }: { studio: Studio; client: Client; summary?: ProjectSummary; head: ReactNode }) {
+  const [messages, setMessages] = useState<Message[]>([])
+  const [reviews, setReviews] = useState<RoomReview[]>([])
+  const [chatOpen, setChatOpen] = useState(true)
+  useEffect(() => {
+    api.clientMessages(studio.id, client.id).then(setMessages)
+    const t = setInterval(() => api.clientMessages(studio.id, client.id).then(setMessages, () => {}), 15000)
+    return () => clearInterval(t)
+  }, [studio.id, client.id])
+  useEffect(() => { if (summary) api.reviews(studio.id, summary.id).then(setReviews) }, [studio.id, summary, messages.length])
+  const chat = chatOpen
+    ? <Chat title={`Discussion avec ${client.name}`} messages={messages} me="member" onSend={(b) => api.sendClientMessage(studio.id, client.id, b).then(setMessages)} onClose={() => setChatOpen(false)} />
+    : <button className="chat-tab" onClick={() => setChatOpen(true)} title="Discussion client"><MessageSquare size={14} />{messages.length > 0 && <span className="count">{messages.length}</span>}</button>
+  return (
+    <div className="with-side">
+      <OverviewMain studio={studio} summary={summary} head={head} reviews={reviews} />
+      {chat}
+    </div>
+  )
+}
+
+function OverviewMain({ studio, summary, head, reviews }: { studio: Studio; summary?: ProjectSummary; head: ReactNode; reviews: RoomReview[] }) {
   const [p, setP] = useState<ProjectDetail | null>(null)
   const [forms, setForms] = useState<ProjectForm[]>([])
   const [phase, setPhase] = useState<string | null>(null)
@@ -92,6 +114,8 @@ function Overview({ studio, summary, head }: { studio: Studio; summary?: Project
     const t = turn(s)
     const form = forms.find((f) => f.step_key === s.key)
     const finished = s.status === 'done' || s.status === 'skipped'
+    const rev = reviews.find((r) => r.step_key === s.key)
+    const changes = rev?.decision === 'changes' && !finished
     return (
       <div key={s.key} className={`item ${s.status}`}>
         <button
@@ -116,7 +140,9 @@ function Overview({ studio, summary, head }: { studio: Studio; summary?: Project
           {s.status === 'locked' && <button className="btn sm ghost" onClick={() => change(s, 'ready')}>Débloquer</button>}
           {!finished && <button className="btn sm ghost" onClick={() => change(s, 'skipped')}>Sauter</button>}
         </div>
-        <span className={`badge ${t.cls}`}>{t.label}</span>
+        {changes
+          ? <span className="badge red" title={`« ${rev!.comment} » (${rev!.author_name})`}>Modifs demandées</span>
+          : <span className={`badge ${t.cls}`}>{t.label}</span>}
       </div>
     )
   }

@@ -299,3 +299,57 @@ svg { flex-shrink: 0; }
 .public-doc { max-width: 700px; margin: 0 auto; padding: 48px 20px 80px; display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
 .public-doc header { display: flex; flex-direction: column; gap: 4px; }
 .public-doc .a4 { max-width: none; }
+
+/* ---------- Espace client ---------- */
+.app.room.with-chat { grid-template-columns: 40px 212px 1fr 320px; }
+.app.room .rail-btn.on { display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+.nav-item:disabled { opacity: 0.45; cursor: default; }
+.nav-item:disabled:hover { background: transparent; color: var(--text-2); }
+.nav-item .count { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--blue-bg); color: var(--blue); font-size: 11px; display: grid; place-items: center; }
+.room-by { padding: 6px 10px; }
+.room-head { margin-bottom: 20px; }
+.room-head h1 { font-size: 24px; line-height: 32px; letter-spacing: -0.04em; font-weight: 450; }
+.room-grid { display: grid; grid-template-columns: 240px 1fr; gap: 20px; align-items: start; }
+.todo-card { padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-color: #47a8ff33; }
+.todo-card strong { font-weight: 500; }
+.todo-card .badge { border: 0; cursor: pointer; }
+.room-step { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.room-step-line { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; }
+.room-step.open { background: #1b1b1b; }
+.review-note { margin: -4px 14px 10px 40px; font-size: 13px; color: var(--amber); }
+.review-box { padding: 0 14px 14px 40px; display: flex; flex-direction: column; gap: 8px; }
+.row-end { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.welcome { width: min(440px, 92vw); text-align: center; align-items: center; padding: 20px 24px 24px; }
+.welcome-art { width: 100%; height: 150px; border-radius: 10px; background: #141414; border: 1px solid var(--line); display: grid; place-items: center; }
+.welcome-art .mark-lg { width: 48px; height: 48px; border-radius: 12px; background: var(--primary-bg); color: var(--primary-fg); display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+.welcome h2 { font-size: 20px; letter-spacing: -0.03em; font-weight: 450; }
+.welcome p { line-height: 20px; }
+
+/* Discussion */
+.chat { display: flex; flex-direction: column; min-height: 0; height: 100%; border-left: 1px solid var(--line); background: var(--bg-window); }
+.chat header { height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); }
+.chat header strong { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-body { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.chat-empty { text-align: center; margin-top: 40px; padding: 0 10px; line-height: 18px; }
+.msg { max-width: 88%; display: flex; flex-direction: column; gap: 3px; }
+.msg small { color: var(--text-3); font-size: 11px; }
+.msg p { background: var(--surface); border: 1px solid var(--line); border-radius: 12px 12px 12px 4px; padding: 8px 10px; white-space: pre-wrap; line-height: 19px; }
+.msg.mine { align-self: flex-end; align-items: flex-end; }
+.msg.mine p { background: #262626; border-radius: 12px 12px 4px 12px; }
+.chat-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px; border-top: 1px solid var(--line); }
+.chat-input .textarea { flex: 1; resize: none; }
+.with-side { flex: 1; display: grid; grid-template-columns: 1fr auto; min-height: 0; overflow: hidden; }
+.with-side > .page { min-width: 0; }
+.with-side > .chat { width: 320px; }
+.chat-tab { position: relative; width: 40px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--text-2); cursor: pointer; display: flex; flex-direction: column; align-items: center; padding-top: 14px; gap: 6px; }
+.chat-tab:hover { color: var(--text); background: var(--hover); }
+.chat-tab .count { font-size: 11px; }
+
+/* Vue client depuis le studio */
+.as-client { position: relative; height: 100vh; }
+.as-client::after { content: ''; position: fixed; inset: 0; border: 2px solid var(--red); pointer-events: none; z-index: 30; }
+.as-client > .app { height: 100vh; }
+.as-client-pill { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 31; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 10px; border-radius: 99px; background: var(--red); color: #fff; font-size: 12px; font-weight: 500; }
+.as-client-pill button { border: 0; background: #0003; color: #fff; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.room-grid .phase-list .phase-card { width: 100%; }
+a.list-row { color: inherit; text-decoration: none; }

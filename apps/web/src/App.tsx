@@ -1,5 +1,5 @@
 import {
-  Bell, Box, Calendar, ChevronDown, CircleCheck, FileText, FolderOpen, House, LayoutGrid, ListChecks,
+  Bell, Box, Eye, Calendar, ChevronDown, CircleCheck, FileText, FolderOpen, House, LayoutGrid, ListChecks,
   LogOut, MoreHorizontal, NotebookPen, Plus, Search, Shapes, SquareDashed, Timer, Wallet, Workflow,
 } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
@@ -13,6 +13,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { ProcessDetail, ProcessList } from './pages/ProcessPage'
 import { Soon } from './pages/Soon'
+import { RoomPreview } from './pages/Room'
 import { navigate, usePath } from './router'
 
 type NavDef = { path: string; label: string; icon: ReactNode }
@@ -55,6 +56,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   }, [studio.id])
   useEffect(reload, [reload])
 
+  const asClient = path.match(/^\/clients\/([0-9a-f-]{36})\/vue-client$/)
   const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
   const all = [...NAV, ...WORK]
@@ -80,6 +82,8 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
     const def = all.find((n) => n.path === path)
     page = def ? <Soon id={path.slice(1)} icon={def.icon} label={def.label} /> : <Home firstName={firstName} projects={projects} onNewClient={() => setNewClient(true)} />
   }
+
+  if (asClient) return <RoomPreview studioId={studio.id} clientId={asClient[1]} onExit={() => navigate(`/clients/${asClient[1]}`)} />
 
   return (
     <div className="app">
@@ -136,6 +140,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
             {current?.label}
           </div>
           <div className="actions">
+            {clientMatch && <button className="btn sm" onClick={() => navigate(`/clients/${clientMatch[1]}/vue-client`)} title="Voir l'espace tel que le client le voit"><Eye size={13} />Voir comme le client</button>}
             {(path === '/' || clientMatch) && <button className="btn primary sm" onClick={() => setNewClient(true)}><Plus size={13} />Nouveau client</button>}
           </div>
         </header>
