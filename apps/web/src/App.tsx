@@ -1,280 +1,149 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, type Client, type Me, type ProjectForm, type ProjectDetail, type ProjectSummary, type Step, type StepStatus, type Studio } from './api'
+import {
+  Bell, Box, Calendar, ChevronDown, CircleCheck, FileText, FolderOpen, House, LayoutGrid, ListChecks,
+  LogOut, MoreHorizontal, NotebookPen, Plus, Search, Shapes, SquareDashed, Timer, Wallet, Workflow,
+} from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { api, type Client, type Me, type ProjectSummary } from './api'
+import { NewClientModal } from './components/NewClientModal'
+import { Pastille } from './components/PhaseBar'
+import { ClientPage } from './pages/ClientPage'
+import { FormsPage } from './pages/FormsPage'
+import { Home } from './pages/Home'
+import { Login } from './pages/Login'
+import { ProcessDetail, ProcessList } from './pages/ProcessPage'
+import { Soon } from './pages/Soon'
+import { navigate, usePath } from './router'
 
-type View = { name: 'projects' } | { name: 'clients' } | { name: 'project'; id: string }
-
-const STATUS_LABEL: Record<StepStatus, string> = {
-  locked: 'En attente',
-  ready: 'À faire',
-  in_progress: 'En cours',
-  done: 'Terminé',
-  skipped: 'Sauté',
-}
-
-const KIND_LABEL: Record<string, string> = {
-  form: 'Questionnaire',
-  call: 'Appel',
-  proposal: 'Proposition',
-  contract: 'Contrat',
-  invoice: 'Facture',
-  onboarding: 'Onboarding',
-  document: 'Document',
-  moodboard: 'Moodboard',
-  review: 'Review',
-  approval: 'Validation',
-  delivery: 'Livraison',
-  task: 'Tâche',
-}
+type NavDef = { path: string; label: string; icon: ReactNode }
+const I = 16
+const NAV: NavDef[] = [
+  { path: '/', label: 'Accueil', icon: <House size={I} /> },
+  { path: '/agenda', label: 'Agenda', icon: <Calendar size={I} /> },
+  { path: '/taches', label: 'Tâches', icon: <ListChecks size={I} /> },
+  { path: '/finance', label: 'Finance', icon: <Wallet size={I} /> },
+  { path: '/formulaires', label: 'Formulaires', icon: <NotebookPen size={I} /> },
+  { path: '/process', label: 'Process', icon: <Workflow size={I} /> },
+]
+const WORK: NavDef[] = [
+  { path: '/documents', label: 'Documents', icon: <FileText size={I} /> },
+  { path: '/bibliotheque', label: 'Bibliothèque', icon: <FolderOpen size={I} /> },
+  { path: '/artefacts', label: 'Artefacts', icon: <Box size={I} /> },
+  { path: '/boards', label: 'Boards', icon: <LayoutGrid size={I} /> },
+  { path: '/canvas', label: 'Canvas', icon: <SquareDashed size={I} /> },
+]
 
 export default function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined)
-  const [view, setView] = useState<View>({ name: 'projects' })
-
-  useEffect(() => {
-    api.me().then(setMe, () => setMe(null))
-  }, [])
-
+  useEffect(() => { api.me().then(setMe, () => setMe(null)) }, [])
   if (me === undefined) return <div className="center muted">Chargement…</div>
   if (me === null) return <Login onLoggedIn={setMe} />
+  return <Shell me={me} onLogout={() => api.logout().then(() => setMe(null))} />
+}
+
+function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const path = usePath()
   const studio = me.studio
-
-  return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark" />
-          <div>
-            <strong>Studio OS</strong>
-            <small>{studio.name}</small>
-          </div>
-        </div>
-        <nav>
-          <button className={view.name !== 'clients' ? 'active' : ''} onClick={() => setView({ name: 'projects' })}>Projets</button>
-          <button className={view.name === 'clients' ? 'active' : ''} onClick={() => setView({ name: 'clients' })}>Clients</button>
-        </nav>
-        <div className="sidebar-foot">
-          <small>{me.name}</small>
-          <button className="link" onClick={() => api.logout().then(() => setMe(null))}>Se déconnecter</button>
-        </div>
-      </aside>
-      <main className="content">
-        {view.name === 'projects' && <Projects studio={studio} open={(id) => setView({ name: 'project', id })} />}
-        {view.name === 'clients' && <Clients studio={studio} />}
-        {view.name === 'project' && <Project studio={studio} id={view.id} back={() => setView({ name: 'projects' })} />}
-      </main>
-    </div>
-  )
-}
-
-function Login({ onLoggedIn }: { onLoggedIn: (m: Me) => void }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const [step, setStep] = useState<'email' | 'code'>('email')
-  const [f, setF] = useState({ email: '', code: '', name: '', studio: '' })
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const slug = f.studio.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-
-  const run = (p: Promise<unknown>, next?: () => void) => {
-    setErr(null)
-    setBusy(true)
-    p.then(() => next?.(), (e) => setErr(e.message)).finally(() => setBusy(false))
-  }
-
-  return (
-    <div className="center">
-      <form
-        className="card onboarding"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (step === 'code') return run(api.verify(f.email, f.code).then(onLoggedIn))
-          if (mode === 'signup') return run(api.signup({ studio_name: f.studio, slug, name: f.name, email: f.email }), () => setStep('code'))
-          run(api.requestCode(f.email), () => setStep('code'))
-        }}
-      >
-        <span className="brand-mark big" />
-        {step === 'email' ? (
-          <>
-            <h1>{mode === 'login' ? 'Connexion' : 'Créer votre studio'}</h1>
-            {mode === 'signup' && (
-              <>
-                <input placeholder="Nom du studio" value={f.studio} onChange={(e) => setF({ ...f, studio: e.target.value })} />
-                <input placeholder="Votre nom" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-              </>
-            )}
-            <input autoFocus type="email" placeholder="E-mail" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-            <button className="primary" disabled={busy || !f.email.includes('@') || (mode === 'signup' && (!slug || !f.name.trim()))}>Recevoir un code</button>
-            <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
-              {mode === 'login' ? 'Pas encore de studio ? Créer un compte' : "J'ai déjà un compte"}
-            </button>
-          </>
-        ) : (
-          <>
-            <h1>Vérifiez vos e-mails</h1>
-            <p className="muted">Si un compte existe pour {f.email}, un code à 6 chiffres vient d'être envoyé.</p>
-            <input autoFocus inputMode="numeric" maxLength={6} placeholder="123456" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
-            <button className="primary" disabled={busy || f.code.length !== 6}>Se connecter</button>
-            <button type="button" className="link" onClick={() => setStep('email')}>Changer d'e-mail</button>
-          </>
-        )}
-        {err && <p className="error">{err}</p>}
-      </form>
-    </div>
-  )
-}
-
-function Projects({ studio, open }: { studio: Studio; open: (id: string) => void }) {
+  const [clients, setClients] = useState<Client[]>([])
   const [projects, setProjects] = useState<ProjectSummary[]>([])
-  const [clients, setClients] = useState<Client[]>([])
-  const [form, setForm] = useState({ client_id: '', name: '' })
-  const [err, setErr] = useState<string | null>(null)
+  const [newClient, setNewClient] = useState(false)
+  const [workOpen, setWorkOpen] = useState(true)
 
-  const load = useCallback(() => {
-    api.projects(studio.id).then(setProjects)
+  const reload = useCallback(() => {
     api.clients(studio.id).then(setClients)
+    api.projects(studio.id).then(setProjects)
   }, [studio.id])
-  useEffect(load, [load])
+  useEffect(reload, [reload])
 
-  return (
-    <>
-      <header className="page-head">
-        <h1>Projets</h1>
-        <p className="muted">{projects.length} projet{projects.length > 1 ? 's' : ''} en cours</p>
-      </header>
-      <div className="grid">
-        {projects.map((p) => {
-          const pct = p.steps_total ? Math.round((p.steps_done / p.steps_total) * 100) : 0
-          return (
-            <button key={p.id} className="card project-card" onClick={() => open(p.id)}>
-              <span className="eyebrow">{p.client_name}</span>
-              <strong>{p.name}</strong>
-              <span className="pill">{p.current_stage ?? 'Terminé'}</span>
-              <div className="progress"><span style={{ width: `${pct}%` }} /></div>
-              <small className="muted">{p.steps_done} / {p.steps_total} étapes</small>
-            </button>
-          )
-        })}
-        <form
-          className="card new-card"
-          onSubmit={(e) => {
-            e.preventDefault()
-            api
-              .createProject(studio.id, { ...form, template: 'identite-de-marque' })
-              .then((p) => open(p.id), (e) => setErr(e.message))
-          }}
-        >
-          <strong>Nouveau projet</strong>
-          {clients.length === 0 ? (
-            <p className="muted">Ajoutez d'abord un client dans l'onglet Clients.</p>
-          ) : (
-            <>
-              <select value={form.client_id} onChange={(e) => setForm({ ...form, client_id: e.target.value })}>
-                <option value="">Client…</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.company ? `${c.company} (${c.name})` : c.name}</option>)}
-              </select>
-              <input placeholder="Nom du projet" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <small className="muted">Process : Identité de marque</small>
-              {err && <p className="error">{err}</p>}
-              <button className="primary" disabled={!form.client_id || !form.name.trim()}>Lancer</button>
-            </>
-          )}
-        </form>
-      </div>
-    </>
-  )
-}
+  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})$/)
+  const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
+  const all = [...NAV, ...WORK]
+  const current = clientMatch
+    ? { label: clients.find((c) => c.id === clientMatch[1])?.name ?? 'Client', icon: null }
+    : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : NAV[0])
+  const firstName = me.name.split(' ')[0]
 
-function Clients({ studio }: { studio: Studio }) {
-  const [clients, setClients] = useState<Client[]>([])
-  const [form, setForm] = useState({ name: '', company: '', email: '' })
-  const [err, setErr] = useState<string | null>(null)
-  const load = useCallback(() => { api.clients(studio.id).then(setClients) }, [studio.id])
-  useEffect(load, [load])
+  // Bien démarrer : étapes réellement vérifiables aujourd'hui.
+  const started = [true, clients.length > 0, projects.some((p) => p.phases.some((ph) => ph.done > 0))]
 
-  return (
-    <>
-      <header className="page-head"><h1>Clients</h1></header>
-      <form
-        className="card inline-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setErr(null)
-          api.createClient(studio.id, form).then(() => { setForm({ name: '', company: '', email: '' }); load() }, (e) => setErr(e.message))
-        }}
-      >
-        <input placeholder="Nom" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input placeholder="Entreprise" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
-        <input placeholder="E-mail" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <button className="primary">Ajouter</button>
-        {err && <p className="error">{err}</p>}
-      </form>
-      <table className="table">
-        <thead><tr><th>Nom</th><th>Entreprise</th><th>E-mail</th></tr></thead>
-        <tbody>
-          {clients.map((c) => <tr key={c.id}><td>{c.name}</td><td>{c.company ?? '—'}</td><td>{c.email}</td></tr>)}
-        </tbody>
-      </table>
-    </>
-  )
-}
-
-function Project({ studio, id, back }: { studio: Studio; id: string; back: () => void }) {
-  const [p, setP] = useState<ProjectDetail | null>(null)
-  const [forms, setForms] = useState<ProjectForm[]>([])
-  const [err, setErr] = useState<string | null>(null)
-  useEffect(() => {
-    api.project(studio.id, id).then(setP, (e) => setErr(e.message))
-    api.forms(studio.id, id).then(setForms)
-  }, [studio.id, id])
-
-  const change = (step: Step, status: StepStatus) => {
-    setErr(null)
-    api.setStep(studio.id, id, step.key, status).then(setP, (e) => setErr(e.message))
+  let page: ReactNode
+  if (clientMatch) page = <ClientPage key={clientMatch[1]} studio={studio} clientId={clientMatch[1]} projects={projects} />
+  else if (processMatch) page = <ProcessDetail id={processMatch[1]} />
+  else if (path === '/process') page = <ProcessList />
+  else if (path === '/formulaires') page = <FormsPage />
+  else if (path === '/' || !current) page = <Home firstName={firstName} projects={projects} onNewClient={() => setNewClient(true)} />
+  else {
+    const def = all.find((n) => n.path === path)
+    page = def ? <Soon id={path.slice(1)} icon={def.icon} label={def.label} /> : <Home firstName={firstName} projects={projects} onNewClient={() => setNewClient(true)} />
   }
 
-  if (!p) return <p className="muted">{err ?? 'Chargement…'}</p>
   return (
-    <>
-      <header className="page-head">
-        <button className="link" onClick={back}>← Projets</button>
-        <h1>{p.name}</h1>
-        <p className="muted">{p.client.company ? `${p.client.company} · ` : ''}{p.client.name}</p>
-        {err && <p className="error">{err}</p>}
-      </header>
-      <div className="stages">
-        {p.stages.map((stage) => (
-          <section key={stage} className="stage">
-            <h2>{stage}</h2>
-            {p.steps.filter((s) => s.stage === stage).map((s) => (
-              <article key={s.key} className={`step ${s.status}`}>
-                <div className="step-top">
-                  <span className="eyebrow">{KIND_LABEL[s.kind] ?? s.kind}</span>
-                  <span className={`badge ${s.audience}`}>{s.audience === 'client' ? 'Client' : 'Studio'}</span>
-                </div>
-                <strong>{s.title}</strong>
-                <span className={`status ${s.status}`}>{STATUS_LABEL[s.status]}</span>
-                {(() => {
-                  const f = forms.find((f) => f.step_key === s.key)
-                  if (!f) return null
-                  const url = `${location.origin}/f/${f.token}`
-                  if (f.profile)
-                    return (
-                      <div className="mini-profile">
-                        {f.profile.keywords.slice(0, 6).map((k) => <span key={k} className="tag">{k}</span>)}
-                      </div>
-                    )
-                  return <button className="ghost copy" onClick={() => navigator.clipboard.writeText(url)}>Copier le lien client</button>
-                })()}
-                <div className="actions">
-                  {s.status === 'ready' && <button onClick={() => change(s, 'in_progress')}>Démarrer</button>}
-                  {(s.status === 'ready' || s.status === 'in_progress') && <button className="primary" onClick={() => change(s, 'done')}>Terminer</button>}
-                  {s.status === 'locked' && <button onClick={() => change(s, 'ready')}>Débloquer</button>}
-                  {s.status !== 'done' && s.status !== 'skipped' && <button className="ghost" onClick={() => change(s, 'skipped')}>Sauter</button>}
-                </div>
-              </article>
-            ))}
-          </section>
+    <div className="app">
+      <nav className="rail">
+        <button className={`rail-btn ${!clientMatch ? 'on' : ''}`} onClick={() => navigate('/')} title="Studio"><House size={15} /></button>
+        <button className="rail-btn" onClick={() => setNewClient(true)} title="Nouveau client"><Plus size={15} /></button>
+        {clients.map((c) => (
+          <button key={c.id} className={`rail-btn client ${clientMatch?.[1] === c.id ? 'on' : ''}`} onClick={() => navigate(`/clients/${c.id}`)} title={c.name} style={{ background: clientMatch?.[1] === c.id ? undefined : 'transparent' }}>
+            <Pastille name={c.name} color={c.color} size={24} />
+          </button>
         ))}
-      </div>
-    </>
+        <div className="spacer" />
+        <button className="rail-btn" title="Suivi du temps (bientôt)" disabled><Timer size={15} /></button>
+        <button className="rail-btn" title="Bloc-notes (bientôt)" disabled><Shapes size={15} /></button>
+        <button className="avatar" title={`${me.name} · se déconnecter`} onClick={onLogout}>{firstName.charAt(0).toUpperCase()}</button>
+      </nav>
+
+      <aside className="sidebar">
+        <div className="studio-head">
+          <span className="mark">{studio.name.charAt(0).toUpperCase()}</span>
+          <strong>{studio.name}</strong>
+          <button className="icon-btn" title="Activité (bientôt)"><Bell size={14} /></button>
+          <button className="icon-btn" title="Recherche (bientôt)"><Search size={14} /></button>
+        </div>
+        {NAV.map((n) => (
+          <button key={n.path} className={`nav-item ${!clientMatch && (path === n.path || (n.path === '/process' && processMatch)) ? 'on' : ''}`} onClick={() => navigate(n.path)}>
+            {n.icon}{n.label}
+          </button>
+        ))}
+        <button className="nav-item" onClick={() => setWorkOpen(!workOpen)}>
+          <Shapes size={I} />Travail<ChevronDown size={14} className={`chev ${workOpen ? 'open' : ''}`} />
+        </button>
+        {workOpen && (
+          <div className="nav-sub">
+            {WORK.map((n) => (
+              <button key={n.path} className={`nav-item ${path === n.path ? 'on' : ''}`} onClick={() => navigate(n.path)}>{n.icon}{n.label}</button>
+            ))}
+          </div>
+        )}
+        <button className="nav-item" title="Réglages (bientôt)"><MoreHorizontal size={I} />Plus</button>
+        <div className="grow" />
+        <button className="nav-item" onClick={onLogout}><LogOut size={I} />Se déconnecter</button>
+        <button className="getting-started" title="Créer un client, lancer son projet">
+          <span className={`ring ${started.every(Boolean) ? 'done' : ''}`}>{started.every(Boolean) && <CircleCheck size={10} />}</span>
+          Bien démarrer
+          <span>{started.filter(Boolean).length} sur {started.length}</span>
+        </button>
+      </aside>
+
+      <main className="main">
+        <header className="titlebar">
+          <div className="title">
+            {clientMatch ? (() => { const c = clients.find((x) => x.id === clientMatch[1]); return c ? <Pastille name={c.name} color={c.color} size={18} /> : null })() : current?.icon}
+            {current?.label}
+          </div>
+          <div className="actions">
+            {(path === '/' || clientMatch) && <button className="btn primary sm" onClick={() => setNewClient(true)}><Plus size={13} />Nouveau client</button>}
+          </div>
+        </header>
+        {page}
+      </main>
+
+      {newClient && (
+        <NewClientModal
+          studio={studio}
+          onClose={() => setNewClient(false)}
+          onCreated={(id) => { setNewClient(false); reload(); navigate(`/clients/${id}`) }}
+        />
+      )}
+    </div>
   )
 }
