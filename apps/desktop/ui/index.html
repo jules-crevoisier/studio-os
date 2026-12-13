@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio OS</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="card">
+  <div class="mark" aria-hidden="true"><i></i><i class="short"></i><b></b></div>
+  <h1>Connexion à votre studio</h1>
+  <p class="sub">Indiquez l'adresse de votre Studio OS. Elle est gardée sur ce PC : vous n'aurez plus à la saisir.</p>
+  <form id="f" novalidate>
+    <label for="address">Adresse du serveur</label>
+    <input id="address" name="address" type="text" inputmode="url" autocomplete="url" spellcheck="false"
+           placeholder="studio.mon-domaine.fr" required autofocus>
+    <p id="err" class="err" role="alert" hidden></p>
+    <button type="submit" id="go">Se connecter</button>
+  </form>
+  <p class="hint">Raccourci <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>K</kbd> pour revenir ici et changer de serveur.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

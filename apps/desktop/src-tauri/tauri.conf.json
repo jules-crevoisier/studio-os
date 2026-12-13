@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Studio OS",
+  "version": "0.1.0",
+  "identifier": "app.studio-os.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "deb", "appimage", "dmg"],
+    "publisher": "Studio OS",
+    "shortDescription": "Gestion de studio de design",
+    "longDescription": "Process clients, contrats, factures, moodboards, documents et espace client, dans une app native.",
+    "category": "Productivity",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "nsis": { "languages": ["French"], "installMode": "currentUser" },
+      "wix": { "language": "fr-FR" }
+    }
+  }
+}

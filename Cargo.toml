@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/api"]
+# L'app PC a son propre espace Cargo (dépendances système de la webview).
+exclude = ["apps/desktop/src-tauri"]
 
 [workspace.package]
 edition = "2024"
