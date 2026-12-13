@@ -252,3 +252,50 @@ svg { flex-shrink: 0; }
 .dim span:last-child { text-align: right; }
 .dim-bar { position: relative; height: 3px; background: #ffffff1a; border-radius: 2px; }
 .dim-bar i { position: absolute; top: -4px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: #fff; }
+
+/* ---------- Documents A4 (seul endroit en clair, comme une feuille) ---------- */
+.a4 { background: #fff; color: #111; width: 100%; max-width: 640px; aspect-ratio: 1 / 1.414; min-height: fit-content; padding: 48px 52px; border-radius: 4px; font-size: 11px; line-height: 1.55; box-shadow: 0 20px 60px -30px #000; }
+.a4 h1 { font-size: 18px; letter-spacing: -0.02em; margin-bottom: 6px; }
+.a4 h2 { font-size: 11.5px; letter-spacing: 0; font-weight: 600; margin: 16px 0 4px; }
+.a4 p { margin: 0 0 4px; }
+.a4-meta { color: #666; margin-bottom: 18px !important; }
+.a4-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; padding-top: 16px; border-top: 1px solid #e5e5e5; }
+.a4-signs div { display: flex; flex-direction: column; gap: 2px; }
+.a4-signs strong { font-size: 13px; font-family: 'Geist Variable', sans-serif; }
+.a4-signs small, .a4-to small { color: #777; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+.a4-head { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.a4-head strong { font-size: 13px; }
+.a4-to { display: flex; flex-direction: column; gap: 2px; margin-bottom: 24px; }
+.a4-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+.a4-table th { text-align: left; font-weight: 500; color: #777; border-bottom: 1px solid #ddd; padding: 6px 4px; }
+.a4-table td { border-bottom: 1px solid #f0f0f0; padding: 7px 4px; }
+.a4-table th:not(:first-child), .a4-table td:not(:first-child) { text-align: right; white-space: nowrap; }
+.a4-totals { margin-left: auto; width: 220px; display: flex; flex-direction: column; gap: 4px; }
+.a4-totals div { display: flex; justify-content: space-between; }
+.a4-totals .grand { font-weight: 600; font-size: 13px; border-top: 1px solid #ddd; padding-top: 6px; }
+.a4-pay { margin-top: 28px; padding-top: 12px; border-top: 1px solid #eee; }
+.a4-small { color: #777; font-size: 10px; }
+
+.editor { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 24px; align-items: start; }
+.editor-form { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; }
+.editor-preview { display: flex; justify-content: center; padding: 24px; background: #0c0c0c; border-radius: 14px; border: 1px solid var(--line); }
+.sec-edit { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sec-edit .row { align-items: center; }
+.line-edit { display: grid; grid-template-columns: 1fr 64px 96px 28px; gap: 6px; }
+.client-tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.client-tabs button { height: 34px; padding: 0 10px; border: 0; background: transparent; color: var(--text-2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.client-tabs button.on { color: var(--text); border-bottom-color: #fff; }
+.doc-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+.doc-card { padding: 16px; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; color: inherit; }
+.doc-card:hover { background: #1c1c1c; }
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+@media print {
+  body * { visibility: hidden; }
+  .a4, .a4 * { visibility: visible; }
+  .a4 { position: absolute; inset: 0; box-shadow: none; max-width: none; padding: 0; }
+  .no-print { display: none !important; }
+}
+.public-doc { max-width: 700px; margin: 0 auto; padding: 48px 20px 80px; display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
+.public-doc header { display: flex; flex-direction: column; gap: 4px; }
+.public-doc .a4 { max-width: none; }

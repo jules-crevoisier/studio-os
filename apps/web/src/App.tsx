@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, type Client, type Me, type ProjectSummary } from './api'
 import { NewClientModal } from './components/NewClientModal'
 import { Pastille } from './components/PhaseBar'
-import { ClientPage } from './pages/ClientPage'
+import { ClientPage, type ClientTab } from './pages/ClientPage'
+import { SettingsPage } from './pages/Paperwork'
 import { FormsPage } from './pages/FormsPage'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -54,19 +55,23 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   }, [studio.id])
   useEffect(reload, [reload])
 
-  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})$/)
+  const clientMatch = path.match(/^\/clients\/([0-9a-f-]{36})(?:\/(contrats|factures)(?:\/([0-9a-f-]{36}))?)?$/)
   const processMatch = path.match(/^\/process\/([a-z0-9-]+)$/)
   const all = [...NAV, ...WORK]
   const current = clientMatch
     ? { label: clients.find((c) => c.id === clientMatch[1])?.name ?? 'Client', icon: null }
-    : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : NAV[0])
+    : path === '/reglages'
+      ? { label: 'Réglages', icon: <MoreHorizontal size={I} /> }
+      : all.find((n) => n.path === path) ?? (processMatch ? NAV[5] : NAV[0])
   const firstName = me.name.split(' ')[0]
 
   // Bien démarrer : étapes réellement vérifiables aujourd'hui.
   const started = [true, clients.length > 0, projects.some((p) => p.phases.some((ph) => ph.done > 0))]
 
   let page: ReactNode
-  if (clientMatch) page = <ClientPage key={clientMatch[1]} studio={studio} clientId={clientMatch[1]} projects={projects} />
+  const activeClient = clientMatch ? clients.find((c) => c.id === clientMatch[1]) : undefined
+  if (clientMatch) page = activeClient ? <ClientPage key={clientMatch[1]} studio={studio} client={activeClient} projects={projects} tab={(clientMatch[2] as ClientTab) ?? 'apercu'} docId={clientMatch[3]} /> : <div className="page muted">Chargement…</div>
+  else if (path === '/reglages') page = <SettingsPage studio={studio} />
   else if (processMatch) page = <ProcessDetail id={processMatch[1]} />
   else if (path === '/process') page = <ProcessList />
   else if (path === '/formulaires') page = <FormsPage />
@@ -114,7 +119,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
             ))}
           </div>
         )}
-        <button className="nav-item" title="Réglages (bientôt)"><MoreHorizontal size={I} />Plus</button>
+        <button className={`nav-item ${path === '/reglages' ? 'on' : ''}`} onClick={() => navigate('/reglages')}><MoreHorizontal size={I} />Réglages</button>
         <div className="grow" />
         <button className="nav-item" onClick={onLogout}><LogOut size={I} />Se déconnecter</button>
         <button className="getting-started" title="Créer un client, lancer son projet">

@@ -1,7 +1,11 @@
 import { Check, Copy, Lock } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { api, type ProjectDetail, type ProjectForm, type ProjectSummary, type Step, type StepStatus, type Studio } from '../api'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api, type Client, type ProjectDetail, type ProjectForm, type ProjectSummary, type Step, type StepStatus, type Studio } from '../api'
 import { Pastille } from '../components/PhaseBar'
+import { navigate } from '../router'
+import { ContractEditor, Contracts, InvoiceEditor, Invoices } from './Paperwork'
+
+export type ClientTab = 'apercu' | 'contrats' | 'factures'
 
 const KIND: Record<string, string> = {
   form: 'Questionnaire', call: 'Appel', proposal: 'Proposition', contract: 'Contrat', invoice: 'Facture',
@@ -17,8 +21,40 @@ function turn(s: Step): { label: string; cls: string } {
   return { label: s.status === 'in_progress' ? 'En cours' : 'À vous', cls: 'amber' }
 }
 
-export function ClientPage({ studio, clientId, projects }: { studio: Studio; clientId: string; projects: ProjectSummary[] }) {
-  const summary = projects.find((p) => p.client_id === clientId)
+export function ClientPage({ studio, client, projects, tab, docId }: { studio: Studio; client: Client; projects: ProjectSummary[]; tab: ClientTab; docId?: string }) {
+  const summary = projects.find((p) => p.client_id === client.id)
+  const head = (
+    <>
+      <div className="client-head">
+        <Pastille name={client.name} color={client.color} size={36} />
+        <div>
+          <h1 style={{ fontSize: 20, lineHeight: '26px' }}>{client.name}</h1>
+          <p className="muted small">{summary ? summary.name : 'Aucun projet'}{summary?.end_date ? ` · fin prévue le ${new Date(summary.end_date).toLocaleDateString('fr-FR')}` : ''}</p>
+        </div>
+      </div>
+      <div className="client-tabs no-print">
+        {([['apercu', "Vue d'ensemble"], ['contrats', 'Contrats'], ['factures', 'Factures']] as const).map(([k, l]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => navigate(`/clients/${client.id}${k === 'apercu' ? '' : '/' + k}`)}>{l}</button>
+        ))}
+      </div>
+    </>
+  )
+  if (tab !== 'apercu') {
+    const wide = !!docId
+    return (
+      <div className="page">
+        <div className={wide ? '' : 'page-narrow'}>
+          {!wide && head}
+          {tab === 'contrats' && (docId ? <ContractEditor studio={studio} client={client} id={docId} /> : <Contracts studio={studio} client={client} project={summary} />)}
+          {tab === 'factures' && (docId ? <InvoiceEditor studio={studio} client={client} id={docId} /> : <Invoices studio={studio} client={client} project={summary} />)}
+        </div>
+      </div>
+    )
+  }
+  return <Overview studio={studio} summary={summary} head={head} />
+}
+
+function Overview({ studio, summary, head }: { studio: Studio; summary?: ProjectSummary; head: ReactNode }) {
   const [p, setP] = useState<ProjectDetail | null>(null)
   const [forms, setForms] = useState<ProjectForm[]>([])
   const [phase, setPhase] = useState<string | null>(null)
@@ -40,8 +76,8 @@ export function ClientPage({ studio, clientId, projects }: { studio: Studio; cli
     return m
   }, [p])
 
-  if (!summary) return <div className="page"><p className="muted">Ce client n'a pas encore de projet.</p></div>
-  if (!p) return <div className="page"><p className="muted">{err ?? 'Chargement…'}</p></div>
+  if (!summary) return <div className="page"><div className="page-narrow">{head}<p className="muted">Ce client n'a pas encore de projet.</p></div></div>
+  if (!p) return <div className="page"><div className="page-narrow">{head}<p className="muted">{err ?? 'Chargement…'}</p></div></div>
 
   const change = (s: Step, status: StepStatus) => {
     setErr(null)
@@ -88,13 +124,7 @@ export function ClientPage({ studio, clientId, projects }: { studio: Studio; cli
   return (
     <div className="page">
       <div className="page-narrow">
-        <div className="client-head">
-          <Pastille name={p.client.name} color={p.client.color} size={36} />
-          <div>
-            <h1 style={{ fontSize: 20, lineHeight: '26px' }}>{p.client.name}</h1>
-            <p className="muted small">{p.name}{summary.end_date ? ` · fin prévue le ${new Date(summary.end_date).toLocaleDateString('fr-FR')}` : ''}</p>
-          </div>
-        </div>
+        {head}
 
         <div className="phase-tabs">
           {p.stages.map((s, i) => {
