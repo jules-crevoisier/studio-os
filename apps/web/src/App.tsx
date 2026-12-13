@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Client, type ProjectDetail, type ProjectSummary, type Step, type StepStatus, type Studio } from './api'
+import { api, type Client, type Me, type ProjectDetail, type ProjectSummary, type Step, type StepStatus, type Studio } from './api'
 
 type View = { name: 'projects' } | { name: 'clients' } | { name: 'project'; id: string }
 
@@ -27,17 +27,16 @@ const KIND_LABEL: Record<string, string> = {
 }
 
 export default function App() {
-  const [studio, setStudio] = useState<Studio | null | undefined>(undefined)
+  const [me, setMe] = useState<Me | null | undefined>(undefined)
   const [view, setView] = useState<View>({ name: 'projects' })
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    api.studios().then((s) => setStudio(s[0] ?? null), (e) => setError(e.message))
+    api.me().then(setMe, () => setMe(null))
   }, [])
 
-  if (error) return <div className="center"><p className="error">API injoignable : {error}</p></div>
-  if (studio === undefined) return <div className="center muted">Chargement…</div>
-  if (studio === null) return <CreateStudio onCreated={setStudio} />
+  if (me === undefined) return <div className="center muted">Chargement…</div>
+  if (me === null) return <Login onLoggedIn={setMe} />
+  const studio = me.studio
 
   return (
     <div className="shell">
@@ -53,6 +52,10 @@ export default function App() {
           <button className={view.name !== 'clients' ? 'active' : ''} onClick={() => setView({ name: 'projects' })}>Projets</button>
           <button className={view.name === 'clients' ? 'active' : ''} onClick={() => setView({ name: 'clients' })}>Clients</button>
         </nav>
+        <div className="sidebar-foot">
+          <small>{me.name}</small>
+          <button className="link" onClick={() => api.logout().then(() => setMe(null))}>Se déconnecter</button>
+        </div>
       </aside>
       <main className="content">
         {view.name === 'projects' && <Projects studio={studio} open={(id) => setView({ name: 'project', id })} />}
@@ -63,25 +66,57 @@ export default function App() {
   )
 }
 
-function CreateStudio({ onCreated }: { onCreated: (s: Studio) => void }) {
-  const [name, setName] = useState('')
+function Login({ onLoggedIn }: { onLoggedIn: (m: Me) => void }) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [f, setF] = useState({ email: '', code: '', name: '', studio: '' })
   const [err, setErr] = useState<string | null>(null)
-  const slug = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const [busy, setBusy] = useState(false)
+  const slug = f.studio.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+  const run = (p: Promise<unknown>, next?: () => void) => {
+    setErr(null)
+    setBusy(true)
+    p.then(() => next?.(), (e) => setErr(e.message)).finally(() => setBusy(false))
+  }
+
   return (
     <div className="center">
       <form
         className="card onboarding"
         onSubmit={(e) => {
           e.preventDefault()
-          api.createStudio(name, slug).then(onCreated, (e) => setErr(e.message))
+          if (step === 'code') return run(api.verify(f.email, f.code).then(onLoggedIn))
+          if (mode === 'signup') return run(api.signup({ studio_name: f.studio, slug, name: f.name, email: f.email }), () => setStep('code'))
+          run(api.requestCode(f.email), () => setStep('code'))
         }}
       >
         <span className="brand-mark big" />
-        <h1>Bienvenue</h1>
-        <p className="muted">Commençons par le nom de votre studio.</p>
-        <input autoFocus placeholder="Nom du studio" value={name} onChange={(e) => setName(e.target.value)} />
+        {step === 'email' ? (
+          <>
+            <h1>{mode === 'login' ? 'Connexion' : 'Créer votre studio'}</h1>
+            {mode === 'signup' && (
+              <>
+                <input placeholder="Nom du studio" value={f.studio} onChange={(e) => setF({ ...f, studio: e.target.value })} />
+                <input placeholder="Votre nom" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+              </>
+            )}
+            <input autoFocus type="email" placeholder="E-mail" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+            <button className="primary" disabled={busy || !f.email.includes('@') || (mode === 'signup' && (!slug || !f.name.trim()))}>Recevoir un code</button>
+            <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
+              {mode === 'login' ? 'Pas encore de studio ? Créer un compte' : "J'ai déjà un compte"}
+            </button>
+          </>
+        ) : (
+          <>
+            <h1>Vérifiez vos e-mails</h1>
+            <p className="muted">Si un compte existe pour {f.email}, un code à 6 chiffres vient d'être envoyé.</p>
+            <input autoFocus inputMode="numeric" maxLength={6} placeholder="123456" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
+            <button className="primary" disabled={busy || f.code.length !== 6}>Se connecter</button>
+            <button type="button" className="link" onClick={() => setStep('email')}>Changer d'e-mail</button>
+          </>
+        )}
         {err && <p className="error">{err}</p>}
-        <button className="primary" disabled={!slug}>Créer le studio</button>
       </form>
     </div>
   )

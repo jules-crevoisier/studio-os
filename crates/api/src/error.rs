@@ -10,6 +10,10 @@ pub enum ApiError {
     #[error("introuvable")]
     NotFound,
     #[error("{0}")]
+    Unauthorized(String),
+    #[error("accès refusé")]
+    Forbidden,
+    #[error("{0}")]
     BadRequest(String),
     #[error(transparent)]
     Db(#[from] sqlx::Error),
@@ -22,6 +26,8 @@ impl IntoResponse for ApiError {
         let status = match &self {
             ApiError::NotFound => StatusCode::NOT_FOUND,
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
+            ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            ApiError::Forbidden => StatusCode::FORBIDDEN,
             ApiError::Db(sqlx::Error::Database(e)) if e.is_unique_violation() => {
                 StatusCode::CONFLICT
             }
